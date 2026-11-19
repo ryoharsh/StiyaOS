@@ -1,6 +1,6 @@
 import IMG from '../../../assets/stiya/cat_net.png';
 import { AnimatePresence, motion } from "framer-motion";
-import { network_title, network_des, network_wifi_tab, network_ethernet_tab, network_scanning_text, network_ethernet_connected, network_ethernet_waiting, skip_btn, next_btn, network_connect_btn } from "../../../utils/constant";
+import { network_title, network_des, network_wifi_tab, network_ethernet_tab, network_scanning_text, network_ethernet_connected, network_ethernet_waiting, next_btn, network_connect_btn } from "../../../utils/constant";
 import SetupLayoutPage from "../SetupLayout";
 import type { NetworkType, SignalIconProps, WifiNetwork } from '../../../types';
 import { useCallback, useEffect, useState } from 'react';

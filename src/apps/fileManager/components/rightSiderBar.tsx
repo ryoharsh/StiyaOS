@@ -1,4 +1,4 @@
-import { CaretDownIcon, FileIcon, DotsThreeIcon, TrashIcon, DownloadIcon } from '@phosphor-icons/react';
+import { CaretDownIcon, FileIcon, TrashIcon, DownloadIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useFileExplorerStore } from '../../../store/useFileStore';
 
@@ -10,18 +10,18 @@ function formatBytes(bytes: number): string {
 }
 
 export const RightSidebar = () => {
-    const { selectedFile, renameFile, deleteFile, downloadFile, selectFile } = useFileExplorerStore();
+    const { selectedFile, renameFile, deleteFile, downloadFile } = useFileExplorerStore();
     const [editing, setEditing] = useState(false);
     const [nameInput, setNameInput] = useState("");
 
     if (!selectedFile) {
         return (
-            <div className="hidden xl:block bg-white w-full xl:w-[320px] 2xl:w-[20vw] h-full shadow-gray-300 shadow-2xl rounded-4xl overflow-hidden">
+            <div className="sti-explorer-right bg-white h-full shadow-gray-300 shadow-2xl rounded-4xl overflow-hidden">
                 <div className="w-full flex items-center gap-3 sm:gap-5 p-4 sm:p-6">
                     <FileIcon size={20} />
                     <h1 className="text-sm font-medium text-gray-900 flex-1 truncate">File Details</h1>
                 </div>
-                <div className="flex items-center justify-center h-[60vh] text-gray-400 text-sm px-6 text-center">
+                <div className="flex items-center justify-center flex-1 text-gray-400 text-sm px-6 text-center">
                     Select a file to see its details.
                 </div>
             </div>
@@ -43,17 +43,16 @@ export const RightSidebar = () => {
     const handleDelete = async () => {
         if (window.confirm(`Delete "${selectedFile.name}"?`)) {
             await deleteFile(selectedFile._id);
-            selectFile(null);
         }
     };
 
     return (
-        <div className="hidden xl:block bg-white w-full xl:w-[320px] 2xl:w-[20vw] h-full shadow-gray-300 shadow-2xl rounded-4xl overflow-hidden">
+        <div className="sti-explorer-right bg-white h-full shadow-gray-300 shadow-2xl rounded-4xl overflow-hidden">
             <div className="w-full flex items-center gap-3 sm:gap-5 p-4 sm:p-6">
                 <FileIcon size={20} />
                 <h1 className="text-sm font-medium text-gray-900 flex-1 truncate">File Details</h1>
                 <button
-                    onClick={() => downloadFile(selectedFile._id, selectedFile.originalName)}
+                    onClick={() => downloadFile(selectedFile._id, selectedFile.name)}
                     className="bg-gray-100 rounded-full p-2.5 text-gray-900 size-fit hover:bg-gray-200"
                 >
                     <DownloadIcon size={18} />
@@ -66,7 +65,7 @@ export const RightSidebar = () => {
                 </button>
             </div>
 
-            <div className="overflow-y-auto w-full h-[72vh] md:h-[89vh] p-4 sm:p-6">
+            <div className="overflow-y-auto w-full min-h-0 flex-1 p-4 sm:p-6">
                 <div className="w-full mt-2 sm:mt-5 px-4 sm:px-6 py-3 sm:py-2.5 rounded-full flex flex-col items-center justify-center">
                     <div className="w-28 h-28 sm:w-45 sm:h-50 rounded-4xl bg-gray-100 items-center justify-center flex text-gray-400 overflow-hidden">
                         <FileIcon size={36} />

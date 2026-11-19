@@ -1,0 +1,74 @@
+.stiya-start-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 9px;
+  border: 1px solid #4e546026;
+  border-radius: 8px;
+  background: #ffffff6b;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.stiya-start-nav:hover {
+  background: #ffffffe0;
+}
+
+.stiya-start-nav:active {
+  background: #eeeef0;
+}
+
+.stiya-start-nav:focus-visible {
+  outline: 2px solid var(--stiya-accent, #e96948);
+  outline-offset: 2px;
+}
+
+.stiya-start-nav svg {
+  flex-shrink: 0;
+}
+
+.stiya-start-nav-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  min-height: 16px;
+  padding-inline: 3px;
+  border-radius: 4px;
+  background: #45495415;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  font-size: 10px;
+}
+
+.stiya-start-subview-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 2px 6px;
+}
+
+.stiya-start-subview-header h2:focus {
+  outline: none;
+}
+
+.stiya-desktop[data-theme="dark"] .stiya-start-nav {
+  background: #333438;
+  border-color: #ffffff30;
+  color: #eeeeef;
+}
+
+.stiya-desktop[data-theme="dark"] .stiya-start-nav:hover {
+  background: #45464a;
+}
+
+.stiya-desktop[data-theme="dark"] .stiya-start-nav-count {
+  background: #ffffff20;
+}
+
+.stiya-desktop[data-theme="dark"] .stiya-start-subview-header {
+  background: #202124dc;
+}

@@ -4,6 +4,9 @@ import type { WindowManager } from '../hooks/useWindowManager';
  
 interface AppManagerContextValue {
   openApp: (appId: string) => void;
+  openAssistant: () => void;
+  openWifi: () => void;
+  defaultPinnedApps: string[];
   closeApp: (instanceId: string) => void;
   allApps: Record<string, AppDefinition>;
   windowManager: WindowManager;

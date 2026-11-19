@@ -1,11 +1,15 @@
 import { createRequire } from "node:module";
 import * as os from "os";
 import fs from "fs";
-import { exec } from "child_process";
-import { dirname, join } from "path";
-import { BrowserWindow, app, globalShortcut, ipcMain } from "electron";
+import { execFile } from "node:child_process";
+import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { promisify } from "node:util";
+import { dirname, join as join$1 } from "path";
+import { BrowserWindow, app, dialog, globalShortcut, ipcMain, session, webContents } from "electron";
 import { fileURLToPath } from "url";
-import { promisify } from "util";
 //#region \0rolldown/runtime.js
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -83,12 +87,12 @@ var require_network_utils = /* @__PURE__ */ __commonJSMin(((exports) => {
 //#endregion
 //#region node_modules/node-wifi/src/windows-scan.js
 var require_windows_scan = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$8 = __require("child_process").execFile;
+	var execFile$9 = __require("child_process").execFile;
 	var networkUtils = require_network_utils();
 	var env = require_env();
 	function scanWifi(config, callback) {
 		try {
-			execFile$8("netsh", [
+			execFile$9("netsh", [
 				"wlan",
 				"show",
 				"networks",
@@ -152,7 +156,7 @@ var require_windows_scan = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 //#region node_modules/node-wifi/src/windows-connect.js
 var require_windows_connect = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var fs$1 = __require("fs");
-	var execFile$7 = __require("child_process").execFile;
+	var execFile$8 = __require("child_process").execFile;
 	var env = require_env();
 	var scan = require_windows_scan();
 	var path = __require("path");
@@ -160,7 +164,7 @@ var require_windows_connect = /* @__PURE__ */ __commonJSMin(((exports, module) =
 	var profileFilename = path.join(os$1.tmpdir(), "nodeWifiConnect.xml");
 	function execCommand(cmd, params) {
 		return new Promise((resolve, reject) => {
-			execFile$7(cmd, params, {
+			execFile$8(cmd, params, {
 				env,
 				shell: true
 			}, (err, stdout, stderr) => {
@@ -201,7 +205,7 @@ var require_windows_connect = /* @__PURE__ */ __commonJSMin(((exports, module) =
 		}).then(() => {
 			callback && callback();
 		}).catch((err) => {
-			execFile$7("netsh", [
+			execFile$8("netsh", [
 				"wlan",
 				"delete",
 				`profile "${ap.ssid}"`
@@ -239,13 +243,13 @@ var require_windows_connect = /* @__PURE__ */ __commonJSMin(((exports, module) =
 //#endregion
 //#region node_modules/node-wifi/src/windows-disconnect.js
 var require_windows_disconnect = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$6 = __require("child_process").execFile;
+	var execFile$7 = __require("child_process").execFile;
 	var env = require_env();
 	function disconnect(config, callback) {
 		const cmd = "netsh";
 		const params = ["wlan", "disconnect"];
 		if (config.iface) params.push(`interface="${config.iface}"`);
-		execFile$6(cmd, params, { env }, (err) => {
+		execFile$7(cmd, params, { env }, (err) => {
 			callback && callback(err);
 		});
 	}
@@ -264,7 +268,7 @@ var require_windows_disconnect = /* @__PURE__ */ __commonJSMin(((exports, module
 //#endregion
 //#region node_modules/node-wifi/src/windows-current-connections.js
 var require_windows_current_connections = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$5 = __require("child_process").execFile;
+	var execFile$6 = __require("child_process").execFile;
 	var env = require_env();
 	var networkUtils = require_network_utils();
 	function parseShowInterfaces(stdout) {
@@ -314,7 +318,7 @@ var require_windows_current_connections = /* @__PURE__ */ __commonJSMin(((export
 		return connections;
 	}
 	function getCurrentConnection(config, callback) {
-		execFile$5("netsh", [
+		execFile$6("netsh", [
 			"wlan",
 			"show",
 			"interfaces"
@@ -343,7 +347,7 @@ var require_windows_current_connections = /* @__PURE__ */ __commonJSMin(((export
 //#endregion
 //#region node_modules/node-wifi/src/linux-connect.js
 var require_linux_connect = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$4 = __require("child_process").execFile;
+	var execFile$5 = __require("child_process").execFile;
 	var env = require_env();
 	function connectToWifi(config, ap, callback) {
 		const args = [];
@@ -359,7 +363,7 @@ var require_linux_connect = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 			args.push("ifname");
 			args.push(config.iface);
 		}
-		execFile$4("nmcli", args, { env }, (err, resp) => {
+		execFile$5("nmcli", args, { env }, (err, resp) => {
 			if (resp.includes("Error: ")) err = new Error(resp.replace("Error: ", ""));
 			callback && callback(err);
 		});
@@ -379,14 +383,14 @@ var require_linux_connect = /* @__PURE__ */ __commonJSMin(((exports, module) => 
 //#endregion
 //#region node_modules/node-wifi/src/linux-disconnect.js
 var require_linux_disconnect = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$3 = __require("child_process").execFile;
+	var execFile$4 = __require("child_process").execFile;
 	var env = require_env();
 	function disconnect(config, callback) {
 		const args = [];
 		args.push("device");
 		args.push("disconnect");
 		if (config.iface) args.push(config.iface);
-		execFile$3("nmcli", args, { env }, (err) => {
+		execFile$4("nmcli", args, { env }, (err) => {
 			callback && callback(err);
 		});
 	}
@@ -405,7 +409,7 @@ var require_linux_disconnect = /* @__PURE__ */ __commonJSMin(((exports, module) 
 //#endregion
 //#region node_modules/node-wifi/src/linux-delete.js
 var require_linux_delete = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$2 = __require("child_process").execFile;
+	var execFile$3 = __require("child_process").execFile;
 	var env = require_env();
 	function deleteConnection(config, ap, callback) {
 		const args = [];
@@ -413,7 +417,7 @@ var require_linux_delete = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		args.push("delete");
 		args.push("id");
 		args.push(ap.ssid);
-		execFile$2("nmcli", args, env, (err) => {
+		execFile$3("nmcli", args, env, (err) => {
 			callback && callback(err);
 		});
 	}
@@ -432,7 +436,7 @@ var require_linux_delete = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 //#endregion
 //#region node_modules/node-wifi/src/linux-current-connections.js
 var require_linux_current_connections = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var execFile$1 = __require("child_process").execFile;
+	var execFile$2 = __require("child_process").execFile;
 	var networkUtils = require_network_utils();
 	var env = require_env();
 	function getCurrentConnection(config, callback) {
@@ -447,7 +451,7 @@ var require_linux_current_connections = /* @__PURE__ */ __commonJSMin(((exports,
 			args.push("ifname");
 			args.push(config.iface);
 		}
-		execFile$1("nmcli", args, { env }, (err, scanResults) => {
+		execFile$2("nmcli", args, { env }, (err, scanResults) => {
 			if (err) {
 				callback && callback(err);
 				return;
@@ -491,10 +495,10 @@ var require_linux_current_connections = /* @__PURE__ */ __commonJSMin(((exports,
 //#endregion
 //#region node_modules/node-wifi/src/utils/executer.js
 var require_executer = /* @__PURE__ */ __commonJSMin(((exports, module) => {
-	var { execFile } = __require("child_process");
+	var { execFile: execFile$1 } = __require("child_process");
 	var env = require_env();
 	module.exports = ({ cmd, args }) => new Promise((resolve, reject) => {
-		execFile(cmd, args, { env }, (error, output) => {
+		execFile$1(cmd, args, { env }, (error, output) => {
 			if (error) reject(error);
 			else resolve(output);
 		});
@@ -813,7 +817,7 @@ var require_mac_current_connections = /* @__PURE__ */ __commonJSMin(((exports, m
 	module.exports = promiser(currentConnectionWifi);
 }));
 //#endregion
-//#region electron/main.js
+//#region electron/wifi.js
 var import_wifi = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((exports) => {
 	var windowsConnect = require_windows_connect();
 	var windowsScan = require_windows_scan();
@@ -895,12 +899,224 @@ var import_wifi = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((expor
 		throw new Error("ERROR : use init before");
 	};
 })))(), 1);
-var execAsync = promisify(exec);
+var exec = promisify(execFile);
+var windows = process.platform === "win32";
+var linux = process.platform === "linux";
+import_wifi.init({ iface: null });
+async function run(file, args) {
+	const { stdout } = await exec(file, args, {
+		windowsHide: true,
+		timeout: 12e3
+	});
+	return stdout;
+}
+async function wlan(...args) {
+	try {
+		return await run("netsh", ["wlan", ...args]);
+	} catch (error) {
+		const message = wifiUnavailable([error.stdout, error.stderr].filter(Boolean).join("\n"));
+		if (message) throw new Error(message);
+		throw error;
+	}
+}
+var quality = (value) => Math.min(100, Math.max(0, Number(value) || 0));
+var escapeXml = (value) => value.replace(/[<>&"']/g, (character) => ({
+	"<": "&lt;",
+	">": "&gt;",
+	"&": "&amp;",
+	"\"": "&quot;",
+	"'": "&apos;"
+})[character]);
+function wifiUnavailable(output) {
+	if (/location|access is denied/i.test(output)) return "Allow Location access for desktop apps in Windows Settings, then rescan.";
+	if (/no wireless interface|wireless local area network service|wlan autoconfig|radio.*off/i.test(output)) return "Wi-Fi is unavailable. Check that Wi-Fi is enabled in Windows.";
+}
+function parseWindowsNetworks(output) {
+	const error = wifiUnavailable(output);
+	if (error) throw new Error(error);
+	const networks = [];
+	let network;
+	for (const line of output.split(/\r?\n/)) {
+		const ssid = line.match(/^\s*SSID\s+\d+\s*: ?(.*)$/i);
+		if (ssid) {
+			network = ssid[1] ? {
+				ssid: ssid[1],
+				signal: 0,
+				security: "",
+				encryption: ""
+			} : void 0;
+			if (network) networks.push(network);
+			continue;
+		}
+		if (!network) continue;
+		const signal = line.match(/^\s*Signal\s*:\s*(\d+)\s*%/i);
+		const authentication = line.match(/^\s*Authentication\s*:\s*(.*)$/i);
+		const encryption = line.match(/^\s*Encryption\s*:\s*(.*)$/i);
+		if (signal) network.signal = Math.max(network.signal, quality(signal[1]));
+		if (authentication) network.security = authentication[1].trim();
+		if (encryption) network.encryption = encryption[1].trim();
+	}
+	return networks;
+}
+function parseWindowsConnection(output) {
+	const error = wifiUnavailable(output);
+	if (error) throw new Error(error);
+	const ssid = output.match(/^\s*SSID[ \t]*: ?([^\r\n]*)/im)?.[1];
+	const signal = output.match(/^\s*Signal[ \t]*:\s*(\d+)\s*%/im)?.[1];
+	return ssid ? {
+		ssid,
+		signal: quality(signal)
+	} : null;
+}
+async function windowsNetworks() {
+	return parseWindowsNetworks(await wlan("show", "networks", "mode=bssid"));
+}
+async function savedWindowsProfiles() {
+	const output = await wlan("show", "profiles");
+	return new Set(Array.from(output.matchAll(/^\s*(?:All User|Current User|Group Policy) Profile[ \t]*: ?([^\r\n]*)/gim), (match) => match[1]));
+}
+function isOpen(network) {
+	return /^(?:open|none|--|\(none\))$/i.test(network.security) && (!network.encryption || /^none$/i.test(network.encryption));
+}
+async function scanNetworks() {
+	const saved = windows ? await savedWindowsProfiles().catch(() => /* @__PURE__ */ new Set()) : /* @__PURE__ */ new Set();
+	const networks = windows ? await windowsNetworks() : await import_wifi.default.scan();
+	const strongest = /* @__PURE__ */ new Map();
+	for (const network of networks) {
+		if (!network.ssid) continue;
+		const signal = quality(network.signal ?? network.quality ?? (network.signal_level + 100) * 2);
+		if ((strongest.get(network.ssid)?.signal ?? -1) >= signal) continue;
+		strongest.set(network.ssid, {
+			ssid: network.ssid,
+			signal,
+			isKnown: saved.has(network.ssid),
+			security: isOpen(network) ? "none" : network.security || "unknown"
+		});
+	}
+	return [...strongest.values()].sort((a, b) => b.signal - a.signal || a.ssid.localeCompare(b.ssid));
+}
+async function currentConnection() {
+	if (windows) return parseWindowsConnection(await wlan("show", "interfaces"));
+	const [connection] = await import_wifi.default.getCurrentConnections();
+	return connection?.ssid ? {
+		ssid: connection.ssid,
+		signal: quality(connection.quality ?? (connection.signal_level + 100) * 2),
+		iface: connection.iface
+	} : null;
+}
+async function getWifiStatus() {
+	const connection = await currentConnection();
+	return {
+		wifiConnected: Boolean(connection),
+		activeSsid: connection?.ssid ?? null,
+		signalStrength: connection?.signal ?? 0
+	};
+}
+function windowsProfile(network, password) {
+	const open = isOpen(network);
+	const personal = /personal/i.test(network.security);
+	const authentication = open ? "open" : personal && /WPA2/i.test(network.security) ? "WPA2PSK" : personal && /WPA3/i.test(network.security) ? "WPA3SAE" : personal && /WPA-/i.test(network.security) ? "WPAPSK" : null;
+	if (!authentication) throw new Error("Set up a profile for this network in Windows Wi-Fi settings first.");
+	const hexKey = authentication !== "WPA3SAE" && /^[0-9a-f]{64}$/i.test(password);
+	if (!open && !hexKey && (password.length < 8 || password.length > 63)) throw new Error("Enter a Wi-Fi password of 8 to 63 characters.");
+	const name = escapeXml(network.ssid);
+	const hex = Buffer.from(network.ssid, "utf8").toString("hex").toUpperCase();
+	const encryption = open ? "none" : /TKIP/i.test(network.encryption) ? "TKIP" : "AES";
+	const key = open ? "" : "<sharedKey><keyType>" + (hexKey ? "networkKey" : "passPhrase") + "</keyType><protected>false</protected><keyMaterial>" + escapeXml(password) + "</keyMaterial></sharedKey>";
+	return "<?xml version=\"1.0\" encoding=\"UTF-8\"?><WLANProfile xmlns=\"http://www.microsoft.com/networking/WLAN/profile/v1\"><name>" + name + "</name><SSIDConfig><SSID><hex>" + hex + "</hex></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>manual</connectionMode><MSM><security><authEncryption><authentication>" + authentication + "</authentication><encryption>" + encryption + "</encryption><useOneX>false</useOneX></authEncryption>" + key + "</security></MSM></WLANProfile>";
+}
+async function connectWindows(ssid, password) {
+	if (!(await savedWindowsProfiles().catch(() => /* @__PURE__ */ new Set())).has(ssid) || password) {
+		const network = (await windowsNetworks()).find((item) => item.ssid === ssid);
+		if (!network) throw new Error("This network is no longer in range. Rescan and try again.");
+		const profile = windowsProfile(network, password);
+		const directory = await mkdtemp(join(tmpdir(), "stiya-wifi-"));
+		const file = join(directory, "profile.xml");
+		try {
+			await writeFile(file, profile, { mode: 384 });
+			await wlan("add", "profile", "filename=" + file, "user=current");
+		} catch {
+			throw new Error("Windows could not save the Wi-Fi profile.");
+		} finally {
+			await rm(file, { force: true }).catch(() => {});
+			await rmdir(directory).catch(() => {});
+		}
+	}
+	await wlan("connect", "name=" + ssid, "ssid=" + ssid);
+}
+async function waitForConnection(matches, message) {
+	for (let attempt = 0; attempt < 10; attempt++) {
+		if (matches(await currentConnection())) return;
+		await setTimeout(750);
+	}
+	throw new Error(message);
+}
+var changingConnection = false;
+async function changeConnection(operation, fallback) {
+	if (changingConnection) return {
+		success: false,
+		error: "A Wi-Fi operation is already running."
+	};
+	changingConnection = true;
+	try {
+		await operation();
+		return { success: true };
+	} catch (error) {
+		return {
+			success: false,
+			error: error?.cmd || !error?.message ? fallback : error.message
+		};
+	} finally {
+		changingConnection = false;
+	}
+}
+function connectWifi({ ssid, password } = {}) {
+	if (typeof ssid !== "string" || !ssid || Buffer.byteLength(ssid) > 32 || /[\x00-\x1f]/.test(ssid) || typeof password !== "string" || password.length > 128 || /[\x00-\x1f]/.test(password)) return {
+		success: false,
+		error: "Invalid network name or password."
+	};
+	return changeConnection(async () => {
+		if (windows) await connectWindows(ssid, password);
+		else if (linux) {
+			const args = [
+				"--wait",
+				"10",
+				"device",
+				"wifi",
+				"connect",
+				ssid
+			];
+			if (password) args.push("password", password);
+			await run("nmcli", args);
+		} else await import_wifi.default.connect({
+			ssid,
+			password
+		});
+		await waitForConnection((connection) => connection?.ssid === ssid, "Could not join this network. Check the password and try again.");
+	}, "Could not join this network. Check the password and try again.");
+}
+function disconnectWifi() {
+	return changeConnection(async () => {
+		const connection = await currentConnection();
+		if (!connection) return;
+		if (windows) await wlan("disconnect");
+		else if (linux && connection.iface) await run("nmcli", [
+			"device",
+			"disconnect",
+			connection.iface
+		]);
+		else throw new Error("Disconnect this network from your system Wi-Fi settings.");
+		await waitForConnection((active) => active?.ssid !== connection.ssid, "Wi-Fi is still connected.");
+	}, "Could not disconnect from Wi-Fi.");
+}
+//#endregion
+//#region electron/main.js
+var browserPartition = "persist:webcontent";
+var browserHosts = /* @__PURE__ */ new WeakSet();
+var browserSessions = /* @__PURE__ */ new Map();
+var browserDownloads = /* @__PURE__ */ new WeakMap();
+var nextDownload = 0;
 var __dirname = dirname(fileURLToPath(import.meta.url));
-import_wifi.init({
-	iface: null,
-	tempDir: os.tmpdir()
-});
 function getEthernetStatus() {
 	const interfaces = os.networkInterfaces();
 	for (const [name, netInterface] of Object.entries(interfaces)) {
@@ -913,10 +1129,114 @@ function getEthernetStatus() {
 	}
 	return false;
 }
+function browserShortcut(input) {
+	if (input.isComposing) return;
+	const key = input.key.toLowerCase();
+	if (input.control || input.meta) {
+		if (input.alt) return;
+		if (key === "tab" || key === "pageup" || key === "pagedown") return input.shift || key === "pageup" ? "previous" : "next";
+		if (key === "t") return input.shift ? "reopen" : "new";
+		if (input.shift && key === "delete") return "siteData";
+		if (input.shift && key === "o") return "bookmarks";
+		if (key === "n") return input.shift ? "privateWindow" : "window";
+		if (key === "+" || key === "=") return "zoomIn";
+		if (input.shift) return;
+		if (key === "j") return "downloads";
+		if (key === "f") return "find";
+		if (key === "p") return "print";
+		if (key === "-") return "zoomOut";
+		if (key === "0") return "zoomReset";
+		if (key === "d") return "bookmark";
+		if (key === "h") return "history";
+		if (key === "w") return "close";
+		if (key === "l") return "address";
+		if (key === "r") return "reload";
+	}
+	if (input.alt && key === "arrowleft") return "back";
+	if (input.alt && key === "arrowright") return "forward";
+	if (key === "f5") return "reload";
+}
+function browserPageAllowed(address) {
+	if (address === "about:blank") return true;
+	try {
+		const url = new URL(address);
+		return url.protocol === "http:" || url.protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+function setupDownloads(browserSession, notifyDesktop) {
+	if (browserDownloads.has(browserSession)) return;
+	const downloads = [];
+	browserDownloads.set(browserSession, downloads);
+	browserSession.on("will-download", (_event, item, source) => {
+		const download = {
+			id: ++nextDownload,
+			name: item.getFilename(),
+			received: 0,
+			total: item.getTotalBytes(),
+			state: "progressing"
+		};
+		downloads.unshift(download);
+		if (downloads.length > 100) downloads.pop();
+		const update = (state) => {
+			download.received = item.getReceivedBytes();
+			download.total = item.getTotalBytes();
+			download.state = item.isPaused() && state === "progressing" ? "paused" : state;
+		};
+		const host = notifyDesktop ? source?.hostWebContents : void 0;
+		item.on("updated", (_event, state) => update(state));
+		item.once("done", (_event, state) => {
+			update(state);
+			if ((state === "completed" || state === "interrupted") && host && browserHosts.has(host) && !host.isDestroyed()) host.send("stiya-browser:download-finished", {
+				id: download.id,
+				name: download.name,
+				state
+			});
+		});
+	});
+}
+function setupBrowserGuests(contents) {
+	browserHosts.add(contents);
+	contents.on("will-attach-webview", (event, preferences, params) => {
+		if (params.partition !== browserPartition && !/^stiya-private-[a-z0-9]+$/i.test(params.partition)) return;
+		if (!browserPageAllowed(params.src)) {
+			event.preventDefault();
+			return;
+		}
+		const browserSession = session.fromPartition(params.partition);
+		browserSessions.set(params.partition, browserSession);
+		setupDownloads(browserSession, params.partition === browserPartition);
+		delete preferences.preload;
+		Object.assign(preferences, {
+			sandbox: true,
+			contextIsolation: true,
+			nodeIntegration: false,
+			nodeIntegrationInSubFrames: false,
+			webSecurity: true
+		});
+	});
+	contents.on("did-attach-webview", (_event, guest) => {
+		if (!browserDownloads.has(guest.session)) return;
+		guest.setWindowOpenHandler(({ url }) => {
+			if (url !== "about:blank" && browserPageAllowed(url)) contents.send("stiya-browser:guest-action", guest.id, { url });
+			return { action: "deny" };
+		});
+		const limitNavigation = (event) => {
+			if (event.isMainFrame && !browserPageAllowed(event.url)) event.preventDefault();
+		};
+		guest.on("will-navigate", limitNavigation);
+		guest.on("will-redirect", limitNavigation);
+		guest.on("before-input-event", (event, input) => {
+			const command = browserShortcut(input);
+			if (!command) return;
+			event.preventDefault();
+			if (input.type === "keyDown" && !input.isAutoRepeat) contents.send("stiya-browser:guest-action", guest.id, { command });
+		});
+	});
+}
 function createWindow() {
-	let preloadPath = join(__dirname, "preload.js");
-	if (!fs.existsSync(preloadPath)) if (fs.existsSync(join(__dirname, "preload.mjs"))) preloadPath = join(__dirname, "preload.mjs");
-	else preloadPath = join(__dirname, "../src/preload.js");
+	const preloadJs = join$1(__dirname, "preload.js");
 	const win = new BrowserWindow({
 		width: 1200,
 		height: 800,
@@ -928,94 +1248,120 @@ function createWindow() {
 			nodeIntegration: false,
 			nodeIntegrationInWorker: false,
 			backgroundThrottling: true,
-			preload: preloadPath
+			preload: fs.existsSync(preloadJs) ? preloadJs : join$1(__dirname, "preload.mjs")
 		}
 	});
+	setupBrowserGuests(win.webContents);
 	win.maximize();
-	if (app.isPackaged) win.loadFile(join(__dirname, "../dist/index.html"));
-	else {
-		win.loadURL("http://localhost:5173");
-		win.removeMenu();
-		win.webContents.openDevTools({ mode: "detach" });
-		win.webContents.on("did-fail-load", () => {
-			win.webContents.reloadIgnoringCache();
-		});
-	}
+	const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+	(!app.isPackaged && devServerUrl ? win.loadURL(devServerUrl) : win.loadFile(join$1(__dirname, "../dist/index.html"))).catch((error) => console.error("Failed to load StiyaOS:", error));
+	if (!app.isPackaged) win.removeMenu();
+	if (!app.isPackaged && devServerUrl) win.webContents.openDevTools({ mode: "detach" });
 }
-ipcMain.handle("wifi:scan", async () => {
+function requireDesktopFrame(event) {
+	if (!browserHosts.has(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("This feature is only available in the Stiya desktop.");
+	const frameUrl = new URL(event.senderFrame.url);
+	const devUrl = process.env.VITE_DEV_SERVER_URL;
+	const expectedDesktopFile = new URL("data:text/html;base64,PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KICA8aGVhZD4KICAgIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPgogICAgPGxpbmsgcmVsPSJpY29uIiB0eXBlPSJpbWFnZS9zdmcreG1sIiBocmVmPSIuL2Zhdmljb24uc3ZnIiAvPgogICAgPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwgaW5pdGlhbC1zY2FsZT0xLjAiIC8+CiAgICA8dGl0bGU+U3RpeWFPUyAtIERldmVsb3BlZCBieSBIYXJzaCBLdW1hciBTaW5naCAoUnlvSGFyc2gpPC90aXRsZT4KICAgIDxzY3JpcHQgdHlwZT0ibW9kdWxlIiBjcm9zc29yaWdpbiBzcmM9Ii4vYXNzZXRzL2luZGV4LURqa1FTb3ZCLmpzIj48L3NjcmlwdD4KICAgIDxsaW5rIHJlbD0ic3R5bGVzaGVldCIgY3Jvc3NvcmlnaW4gaHJlZj0iLi9hc3NldHMvaW5kZXgtQ2dGeHVyblguY3NzIj4KICA8L2hlYWQ+CiAgPGJvZHk+CiAgICA8ZGl2IGlkPSJyb290Ij48L2Rpdj4KICA8L2JvZHk+CjwvaHRtbD4K", "" + import.meta.url);
+	if (!(frameUrl.protocol === "file:" ? fileURLToPath(frameUrl) === fileURLToPath(expectedDesktopFile) : devUrl && frameUrl.origin === new URL(devUrl).origin)) throw new Error("Invalid desktop request.");
+}
+function browserSessionFor(event) {
+	requireDesktopFrame(event);
+	return session.fromPartition(browserPartition);
+}
+ipcMain.handle("stiya-browser:downloads", (event, partition) => {
+	browserSessionFor(event);
+	const browserSession = browserSessions.get(partition);
+	return browserSession ? browserDownloads.get(browserSession) ?? [] : [];
+});
+ipcMain.handle("stiya-browser:dispose-private", async (event, partition) => {
+	browserSessionFor(event);
+	if (typeof partition !== "string" || !/^stiya-private-[a-z0-9]+$/i.test(partition)) throw new Error("Invalid private session.");
+	const privateSession = browserSessions.get(partition);
+	if (!privateSession) return;
+	browserSessions.delete(partition);
+	await privateSession.closeAllConnections();
+	await privateSession.clearData();
+});
+ipcMain.handle("stiya-browser:save-pdf", async (event, id) => {
+	browserSessionFor(event);
+	const guest = Number.isSafeInteger(id) ? webContents.fromId(id) : null;
+	if (!guest || guest.hostWebContents !== event.sender || !browserDownloads.has(guest.session)) throw new Error("Invalid browser tab.");
+	const result = await dialog.showSaveDialog(BrowserWindow.fromWebContents(event.sender), {
+		title: "Save page as PDF",
+		defaultPath: "page.pdf",
+		filters: [{
+			name: "PDF",
+			extensions: ["pdf"]
+		}]
+	});
+	if (result.canceled || !result.filePath) return false;
+	const pdf = await guest.printToPDF({ printBackground: true });
+	await fs.promises.writeFile(result.filePath, pdf);
+	return true;
+});
+ipcMain.handle("stiya-browser:cookie-sites", async (event) => {
+	const cookies = await browserSessionFor(event).cookies.get({});
+	const sites = /* @__PURE__ */ new Map();
+	for (const cookie of cookies) {
+		const domain = cookie.domain?.replace(/^\./, "");
+		if (domain) sites.set(domain, (sites.get(domain) ?? 0) + 1);
+	}
+	return [...sites].sort(([a], [b]) => a.localeCompare(b)).map(([domain, count]) => ({
+		domain,
+		count
+	}));
+});
+ipcMain.handle("stiya-browser:clear-data", async (event, request) => {
+	const browserSession = browserSessionFor(event);
+	if (request?.kind === "cache") {
+		await browserSession.clearData({ dataTypes: ["cache"] });
+		return;
+	}
+	const dataTypes = [
+		"cookies",
+		"backgroundFetch",
+		"fileSystems",
+		"indexedDB",
+		"localStorage",
+		"serviceWorkers",
+		"webSQL"
+	];
+	if (request?.kind === "allSites") await browserSession.clearData({ dataTypes });
+	else if (request?.kind === "site" && typeof request.origin === "string" && browserPageAllowed(request.origin) && new URL(request.origin).origin === request.origin && request.origin !== "about:blank") await browserSession.clearData({
+		dataTypes: [...dataTypes, "cache"],
+		origins: [request.origin],
+		originMatchingMode: "origin-in-all-contexts"
+	});
+	else throw new Error("Invalid browser data request.");
+	await browserSession.cookies.flushStore();
+});
+ipcMain.handle("wifi:scan", async (event) => {
+	requireDesktopFrame(event);
 	try {
-		return (await import_wifi.default.scan()).map((net) => ({
-			ssid: net.ssid || "Hidden Network",
-			signal: net.signal_level,
-			isKnown: !!net.security && net.security !== "none",
-			security: net.security
-		}));
+		return await scanNetworks();
 	} catch (error) {
-		throw new Error(`Failed to scan Wi-Fi: ${error.message}`);
+		throw new Error(error?.cmd ? "Failed to scan for Wi-Fi networks." : error.message);
 	}
 });
-ipcMain.handle("wifi:connect", async (_, { ssid, password }) => {
-	try {
-		await import_wifi.default.connect({
-			ssid,
-			password
-		});
-		return { success: true };
-	} catch (error) {
-		return {
-			success: false,
-			error: error.message
-		};
-	}
+ipcMain.handle("wifi:connect", (event, credentials) => {
+	requireDesktopFrame(event);
+	return connectWifi(credentials);
 });
-ipcMain.handle("wifi:disconnect", async () => {
-	try {
-		await import_wifi.default.disconnect();
-		return { success: true };
-	} catch (error) {
-		return {
-			success: false,
-			error: error.message
-		};
-	}
+ipcMain.handle("wifi:disconnect", (event) => {
+	requireDesktopFrame(event);
+	return disconnectWifi();
 });
-ipcMain.handle("network:status", async () => {
-	const ethernetConnected = getEthernetStatus();
-	let wifiConnected = false;
-	let activeSsid = null;
-	let signalStrength = 0;
-	try {
-		if (process.platform === "win32") {
-			const { stdout } = await execAsync("netsh wlan show interfaces");
-			const ssidLine = stdout.split("\n").find((line) => line.includes("SSID") && !line.includes("BSSID"));
-			const signalLine = stdout.split("\n").find((line) => line.includes("Signal"));
-			if (ssidLine) {
-				const rawSsid = ssidLine.split(":")[1];
-				if (rawSsid && rawSsid.trim() !== "") {
-					activeSsid = rawSsid.trim();
-					wifiConnected = true;
-				}
-			}
-			if (signalLine) {
-				const rawSignal = signalLine.split(":")[1];
-				if (rawSignal) signalStrength = parseInt(rawSignal.replace("%", "").trim(), 10) || 0;
-			}
-		} else {
-			const currentConnections = await import_wifi.default.getCurrentConnections();
-			if (currentConnections && currentConnections.length > 0) {
-				wifiConnected = true;
-				activeSsid = currentConnections[0].ssid;
-				signalStrength = currentConnections[0].signal_level;
-			}
-		}
-	} catch (e) {
-		console.error("Error patching native network status:", e);
-	}
+ipcMain.handle("network:status", async (event) => {
+	requireDesktopFrame(event);
+	const status = await getWifiStatus().catch(() => ({
+		wifiConnected: false,
+		activeSsid: null,
+		signalStrength: 0
+	}));
 	return {
-		ethernetConnected,
-		wifiConnected,
-		activeSsid,
-		signalStrength: isNaN(signalStrength) ? 0 : signalStrength
+		ethernetConnected: getEthernetStatus(),
+		...status
 	};
 });
 ipcMain.handle("fetch-rss", async (_event, feedUrl) => {

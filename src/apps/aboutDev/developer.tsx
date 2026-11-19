@@ -1,4 +1,4 @@
-import PROFILE from "../../assets/dev_icon.png";
+import PROFILE from "../../assets/dev_icon.jpg";
 
 export default function AboutDev() {
     return (

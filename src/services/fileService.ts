@@ -1,4 +1,5 @@
 import request from './service';
+import { useDesktopNotifications } from '../store/useDesktopNotifications';
 import type { ApiResult } from '../types';
 import { useSetupStore } from '../store/useSetupStore';
 import axios from 'axios';
@@ -31,6 +32,7 @@ export interface RenameFileParams {
 // ---- Service ----
  
 const FILES_BASE = '/api/files';
+let notificationSequence = 0;
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
  
 /**
@@ -68,19 +70,21 @@ async function refreshAccessToken(): Promise<string | null> {
  */
 async function fetchFileBlob(
     id: string,
+    signal?: AbortSignal,
     _isRetry = false
 ): Promise<{ success: true; blob: Blob } | { success: false; error: string }> {
     const token = await getValidTokenOrRefresh();
  
     const res = await fetch(`${BASE_URL}${FILES_BASE}/${id}/download`, {
         method: 'GET',
+        signal,
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
  
     if (res.status === 401 && !_isRetry) {
         const newToken = await refreshAccessToken();
         if (newToken) {
-            return fetchFileBlob(id, true);
+            return fetchFileBlob(id, signal, true);
         }
         return { success: false, error: 'Session expired. Please sign in again.' };
     }
@@ -113,8 +117,9 @@ async function uploadFile({ file, folder }: UploadFileParams): Promise<ApiResult
  * Download a file — triggers a browser save-as via blob, fetched through
  * fetchFileBlob() which handles auth + silent refresh-retry on expiry.
  */
-async function downloadFile(id: string, filename?: string): Promise<ApiResult<null>> {
-    const result = await fetchFileBlob(id);
+async function downloadFile(id: string, filename?: string, signal?: AbortSignal): Promise<ApiResult<null>> {
+    const result = await fetchFileBlob(id, signal);
+    signal?.throwIfAborted();
  
     if (!result.success) {
         return { success: false, data: null, error: result.error };
@@ -128,6 +133,7 @@ async function downloadFile(id: string, filename?: string): Promise<ApiResult<nu
     a.click();
     a.remove();
     window.URL.revokeObjectURL(url);
+    useDesktopNotifications.getState().post({ id: 'explorer-download-' + ++notificationSequence, appId: 'explorer', title: 'Download started', detail: filename || 'download' });
  
     return { success: true, data: null, error: null };
 }

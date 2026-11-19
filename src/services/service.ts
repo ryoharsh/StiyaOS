@@ -45,7 +45,11 @@ function refreshAccessToken(): Promise<string | null> {
 function forceLogout() {
     useSetupStore.getState().resetWizardData();
     if (typeof window !== 'undefined') {
-        window.location.href = '/signin';
+        if (window.location.protocol === 'file:') {
+            window.location.hash = '/signIn';
+        } else {
+            window.location.href = '/signin';
+        }
     }
 }
 
@@ -55,7 +59,7 @@ function forceLogout() {
  */
 export default async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
     try {
-        const { headers, method = 'POST', body, _isRetry } = options;
+        const { headers, method = 'POST', body } = options;
 
         // 🔍 FIX 1: Un-stringify check safeguard. Axios strictly handles serialization.
         let parsedPayload = body;

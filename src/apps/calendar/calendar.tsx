@@ -1,206 +1,111 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useId, useRef, useState } from "react";
 import { CaretLeft, CaretRight, CaretDown } from "@phosphor-icons/react";
 
 const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const monthOptions = monthNames.map((name, index) => ({ name, value: String(index) }));
 
 export default function CalendarApp() {
     const today = new Date();
-    const dayRefs = useRef<(HTMLDivElement | null)[]>([]);
-    const [year, setYear] = useState<number>(new Date().getFullYear());
-    const [selectedMonth, setSelectedMonth] = useState<number>(0);
-    const monthOptions = monthNames.map((month, index) => ({ name: month, value: `${index}` }));
+    const calendarId = useId();
+    const scrollRef = useRef<HTMLDivElement>(null);
+    const monthRefs = useRef<(HTMLElement | null)[]>([]);
+    const requested = useRef({ month: today.getMonth(), day: undefined as number | undefined });
+    const [year, setYear] = useState(today.getFullYear());
+    const [selectedMonth, setSelectedMonth] = useState(today.getMonth());
 
-    const scrollToDay = (monthIndex: number, dayIndex: number) => {
-        const targetDayIndex = dayRefs.current.findIndex(
-            (ref) => ref && ref.getAttribute('data-month') === `${monthIndex}` && ref.getAttribute('data-day') === `${dayIndex}`,
-        );
+    function scrollToMonth(month: number, day?: number) {
+        const section = monthRefs.current[month];
+        const container = scrollRef.current;
+        if (!section || !container) return;
+        const top = section.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+        const dayCell = day === undefined ? null : section.querySelector('[data-day="' + day + '"]');
+        const dayBottom = dayCell ? dayCell.getBoundingClientRect().bottom - section.getBoundingClientRect().top : 0;
+        const offset = dayBottom > container.clientHeight ? dayBottom - container.clientHeight / 2 : 0;
+        container.scrollTo({ top: top + offset, behavior: 'instant' });
+    }
 
-        const targetElement = dayRefs.current[targetDayIndex];
-
-        if (targetDayIndex !== -1 && targetElement) {
-            const container = document.querySelector('.calendar-container');
-            const elementRect = targetElement.getBoundingClientRect();
-            const is2xl = window.matchMedia('(min-width: 1536px)').matches;
-            const offsetFactor = is2xl ? 3 : 2.5;
-
-            if (container) {
-                const containerRect = container.getBoundingClientRect();
-                const offset = elementRect.top - containerRect.top - (containerRect.height / offsetFactor) + (elementRect.height / 2);
-
-                container.scrollTo({
-                    top: container.scrollTop + offset,
-                    behavior: 'smooth',
-                });
-            } else {
-                const offset = window.scrollY + elementRect.top - (window.innerHeight / offsetFactor) + (elementRect.height / 2);
-
-                window.scrollTo({
-                    top: offset,
-                    behavior: 'smooth',
-                });
-            }
-        }
-    };
-
-    const handlePrevYear = () => setYear((prevYear) => prevYear - 1);
-    const handleNextYear = () => setYear((prevYear) => prevYear + 1);
-
-    const handleMonthChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-        const monthIndex = parseInt(event.target.value, 10);
-        setSelectedMonth(monthIndex);
-        scrollToDay(monthIndex, 1);
-    };
-
-    const handleTodayClick = () => {
-        setYear(today.getFullYear());
-        scrollToDay(today.getMonth(), today.getDate());
-    };
-
-    const generateCalendar = useMemo(() => {
-        const today = new Date();
-
-        const daysInYear = (): { month: number; day: number }[] => {
-            const daysInYear = [];
-            const startDayOfWeek = new Date(year, 0, 1).getDay();
-
-            if (startDayOfWeek < 6) {
-                for (let i = 0; i < startDayOfWeek; i++) {
-                    daysInYear.push({ month: -1, day: 32 - startDayOfWeek + i });
-                }
-            }
-
-            for (let month = 0; month < 12; month++) {
-                const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-                for (let day = 1; day <= daysInMonth; day++) {
-                    daysInYear.push({ month, day });
-                }
-            }
-
-            const lastWeekDayCount = daysInYear.length % 7;
-            if (lastWeekDayCount > 0) {
-                const extraDaysNeeded = 7 - lastWeekDayCount;
-                for (let day = 1; day <= extraDaysNeeded; day++) {
-                    daysInYear.push({ month: 0, day });
-                }
-            }
-
-            return daysInYear;
-        };
-
-        const calendarDays = daysInYear();
-
-        const calendarWeeks = [];
-        for (let i = 0; i < calendarDays.length; i += 7) {
-            calendarWeeks.push(calendarDays.slice(i, i + 7));
-        }
-
-        const calendar = calendarWeeks.map((week, weekIndex) => (
-            <div className="flex w-full" key={`week-${weekIndex}`}>
-                {week.map(({ month, day }, dayIndex) => {
-                    const index = weekIndex * 7 + dayIndex;
-                    const isNewMonth = index === 0 || calendarDays[index - 1].month !== month;
-                    const isToday = today.getMonth() === month && today.getDate() === day && today.getFullYear() === year;
-
-                    return (
-                        <div
-                            key={`${month}-${day}`}
-                            ref={(el) => { dayRefs.current[index] = el; }}
-                            data-month={month}
-                            data-day={day}
-                            // onClick={() => handleDayClick(day, month, year)}
-                            className={`relative group m-1 aspect-square w-full grow rounded-xl border font-medium transition-all hover:z-20 hover:scale-85 sm:size-20 sm:rounded-2xl sm:border-2 lg:size-30 lg:rounded-3xl 2xl:size-30 ${isToday ? 'bg-orange-400 border-none' : ''}`}
-                        >
-                            <span className={`absolute left-1 top-1 flex size-5 items-center justify-center rounded-full text-xs sm:size-6 sm:text-sm lg:left-2 lg:top-2 lg:size-8 lg:text-base ${isToday ? 'bg-orange-400 font-semibold text-white' : ''} ${month < 0 ? 'text-slate-400' : 'text-slate-800'}`}>
-                                {day}
-                            </span>
-                            {isNewMonth && (
-                                <span className="absolute bottom-0.5 left-0 w-full truncate px-1.5 text-sm font-regular text-slate-700 sm:bottom-0 sm:text-lg lg:bottom-2.5 lg:left-3.5 lg:-mb-1 lg:w-fit lg:px-0 lg:text-xl 2xl:mb-[-4px] 2xl:text-sm">
-                                    {monthNames[month]}
-                                </span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-        ));
-
-        return calendar;
+    useLayoutEffect(() => {
+        scrollToMonth(requested.current.month, requested.current.day);
     }, [year]);
 
-    useEffect(() => {
-        const calendarContainer = document.querySelector('.calendar-container');
+    function handleScroll(event: React.UIEvent<HTMLDivElement>) {
+        const top = event.currentTarget.getBoundingClientRect().top + 2;
+        let month = 0;
+        for (const [index, section] of monthRefs.current.entries()) {
+            if (!section || section.getBoundingClientRect().top > top) break;
+            month = index;
+        }
+        setSelectedMonth(month);
+    }
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) {
-                        const month = parseInt(entry.target.getAttribute('data-month')!, 10);
-                        setSelectedMonth(month);
-                    }
-                });
-            },
-            {
-                root: calendarContainer,
-                rootMargin: '-75% 0px -25% 0px',
-                threshold: 0,
-            },
-        );
+    function handleMonthChange(event: React.ChangeEvent<HTMLSelectElement>) {
+        const month = Number(event.target.value);
+        setSelectedMonth(month);
+        scrollToMonth(month);
+    }
 
-        dayRefs.current.forEach((ref) => {
-            if (ref && ref.getAttribute('data-day') === '15') {
-                observer.observe(ref);
-            }
-        });
-
-        return () => {
-            observer.disconnect();
-        };
-    }, []);
-
-    useEffect(() => {
-        handleTodayClick();
-    }, []);
+    function changeYear(nextYear: number, month = selectedMonth, day?: number) {
+        setSelectedMonth(month);
+        if (nextYear === year) {
+            scrollToMonth(month, day);
+            return;
+        }
+        requested.current = { month, day };
+        setYear(nextYear);
+    }
 
     return (
-        <div className="flex h-full w-full items-center justify-center overflow-auto">
-            <div className="scrollbar-hide calendar-container h-full w-full overflow-y-scroll bg-white pb-10 text-slate-200">
-                <div className="sticky -top-px z-50 w-full bg-white px-5 pt-7 sm:px-8 sm:pt-8">
-                    <div className="mb-4 flex w-full flex-wrap items-center justify-between gap-6">
-                        <div className="flex flex-wrap gap-2 sm:gap-3">
-                            <Select name="month" value={`${selectedMonth}`} options={monthOptions} onChange={handleMonthChange} />
-                            <button onClick={handleTodayClick} type="button" className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-100 lg:px-5 lg:py-2.5">
-                                Today
-                            </button>
-                        </div>
-                        <div className="flex w-fit items-center justify-between">
-                            <button
-                                onClick={handlePrevYear}
-                                className="rounded-full border border-slate-300 p-1 transition-colors hover:bg-slate-100 sm:p-2"
-                            >
-                                <CaretLeft className="size-5 text-slate-800" weight="bold" />
-                            </button>
-                            <h1 className="min-w-16 text-center text-lg font-bold text-black sm:min-w-20 sm:text-xl">{year}</h1>
-                            <button
-                                onClick={handleNextYear}
-                                className="rounded-full border border-slate-300 p-1 transition-colors hover:bg-slate-100 sm:p-2"
-                            >
-                                <CaretRight className="size-5 text-slate-800" weight="bold" />
-                            </button>
-                        </div>
+        <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-white">
+            <header className="shrink-0 border-b border-slate-200 bg-white px-4 py-3 sm:px-8 sm:py-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <Select name="month" value={String(selectedMonth)} options={monthOptions} onChange={handleMonthChange} />
+                        <button onClick={() => changeYear(today.getFullYear(), today.getMonth(), today.getDate())} type="button" className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-sm font-medium text-gray-900 hover:bg-gray-100 lg:px-5 lg:py-2.5">
+                            Today
+                        </button>
                     </div>
-                    <div className="grid w-full grid-cols-7 justify-between text-slate-900 border-b border-slate-200">
-                        {daysOfWeek.map((day, index) => (
-                            <div key={index} className="w-full py-2 text-center">
-                                {day}
+                    <div className="flex w-fit items-center justify-between">
+                        <button type="button" onClick={() => changeYear(year - 1)} aria-label="Previous year" className="rounded-full border border-slate-300 p-1 transition-colors hover:bg-slate-100 sm:p-2">
+                            <CaretLeft className="size-5 text-slate-800" weight="bold" aria-hidden />
+                        </button>
+                        <h1 className="min-w-16 text-center text-lg font-bold text-black sm:min-w-20 sm:text-xl">{year}</h1>
+                        <button type="button" onClick={() => changeYear(year + 1)} aria-label="Next year" className="rounded-full border border-slate-300 p-1 transition-colors hover:bg-slate-100 sm:p-2">
+                            <CaretRight className="size-5 text-slate-800" weight="bold" aria-hidden />
+                        </button>
+                    </div>
+                </div>
+            </header>
+            <div ref={scrollRef} onScroll={handleScroll} className="scrollbar-hide calendar-container min-h-0 flex-1 overflow-y-auto [container-type:size]">
+                {monthNames.map((name, month) => {
+                    const firstWeekday = new Date(year, month, 1).getDay();
+                    const dayCount = new Date(year, month + 1, 0).getDate();
+                    const cellCount = Math.ceil((firstWeekday + dayCount) / 7) * 7;
+                    const headingId = calendarId + '-month-' + month;
+                    return (
+                        <section key={month} aria-labelledby={headingId} ref={element => { monthRefs.current[month] = element; }}
+                            className="border-b border-slate-200 px-4 pt-5 pb-7 last:min-h-[100cqh] last:border-b-0 sm:px-8 sm:pt-7 sm:pb-9">
+                            <h2 id={headingId} className="mb-3 text-[clamp(1.55rem,4cqw,2.4rem)] leading-tight font-semibold tracking-tight text-slate-900">{name}</h2>
+                            <div className="mb-2 grid grid-cols-7 gap-1 border-b border-slate-200 pb-2 text-center text-xs font-medium text-slate-500 sm:gap-2 sm:text-sm">
+                                {daysOfWeek.map(day => <span key={day}>{day}</span>)}
                             </div>
-                        ))}
-                    </div>
-                </div>
-                <div className="w-full px-5 pt-4 pb-4 sm:px-8 sm:pt-6">
-                    {generateCalendar}
-                </div>
+                            <div className="grid grid-cols-7 gap-1 sm:gap-2">
+                                {Array.from({ length: cellCount }, (_, index) => {
+                                    const day = index - firstWeekday + 1;
+                                    if (day < 1 || day > dayCount) return <div key={index} aria-hidden="true" className="aspect-square rounded-xl border border-slate-100 bg-slate-50 sm:rounded-2xl lg:rounded-3xl" />;
+                                    const isToday = year === today.getFullYear() && month === today.getMonth() && day === today.getDate();
+                                    return (
+                                        <div key={index} data-day={day} aria-current={isToday ? 'date' : undefined}
+                                            className={'aspect-square rounded-xl border p-1 text-xs font-medium transition-colors sm:rounded-2xl sm:p-2 sm:text-sm lg:rounded-3xl lg:text-base ' +
+                                                (isToday ? 'border-orange-400 bg-orange-400 font-semibold text-white' : 'border-slate-200 text-slate-800 hover:bg-slate-50')}>
+                                            <span className="flex size-5 items-center justify-center sm:size-6 lg:size-8">{day}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </section>
+                    );
+                })}
             </div>
         </div>
     );
@@ -215,29 +120,33 @@ export interface SelectProps {
     className?: string;
 }
 
-export const Select = ({ name, value, label, options = [], onChange, className }: SelectProps) => (
-    <div className={`relative ${className}`}>
-        {label && (
-            <label htmlFor={name} className="mb-2 block font-medium text-slate-800">
-                {label}
-            </label>
-        )}
-        <select
-            id={name}
-            name={name}
-            value={value}
-            onChange={onChange}
-            className="appearance-none rounded-full border border-gray-300 outline-none bg-white py-1.5 pl-2 pr-6 text-sm font-medium text-gray-900 hover:bg-gray-100 sm:rounded-full sm:py-2.5 sm:pl-3 sm:pr-8"
-            required
-        >
-            {options.map((option) => (
-                <option key={option.value} value={option.value}>
-                    {option.name}
-                </option>
-            ))}
-        </select>
-        <span className="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-1 sm:pr-2">
-            <CaretDown className="size-5 text-slate-600" weight="bold" />
-        </span>
-    </div>
-);
+export const Select = ({ name, value, label, options = [], onChange, className }: SelectProps) => {
+    const selectId = useId();
+    return (
+        <div className={`relative ${className ?? ''}`}>
+            {label && (
+                <label htmlFor={selectId} className="mb-2 block font-medium text-slate-800">
+                    {label}
+                </label>
+            )}
+            <select
+                id={selectId}
+                aria-label={label ? undefined : name}
+                name={name}
+                value={value}
+                onChange={onChange}
+                className="appearance-none rounded-full border border-gray-300 outline-none bg-white py-1.5 pl-2 pr-6 text-sm font-medium text-gray-900 hover:bg-gray-100 sm:rounded-full sm:py-2.5 sm:pl-3 sm:pr-8"
+                required
+            >
+                {options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                        {option.name}
+                    </option>
+                ))}
+            </select>
+            <span className="pointer-events-none absolute inset-y-0 right-0 ml-3 flex items-center pr-1 sm:pr-2">
+                <CaretDown className="size-5 text-slate-600" weight="bold" />
+            </span>
+        </div>
+    );
+};

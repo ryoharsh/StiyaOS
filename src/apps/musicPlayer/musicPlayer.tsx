@@ -34,11 +34,11 @@ import {
   SoundcloudLogo,
   Equalizer,
   Check,
-  Warning,
-  Info,
   ArrowsClockwise,
   SidebarSimple,
 } from '@phosphor-icons/react';
+
+import { MediaHeader, MediaToast } from '../media/MediaUI';
 
 interface Song {
   id: string;
@@ -78,13 +78,188 @@ interface EqualizerSettings {
   surround: boolean;
 }
 
-const MusicPlayerApp: React.FC = () => {
+const sampleSongs: Song[] = [
+  {
+    id: '1',
+    title: 'Chill Vibes',
+    artist: 'Lo-Fi Beats',
+    album: 'Relaxing Sounds',
+    duration: 180,
+    genre: 'Lo-Fi',
+    year: 2023,
+    coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: true,
+    playCount: 45,
+    dateAdded: new Date('2024-01-15'),
+    bpm: 85,
+    mood: 'Relaxed',
+    bitrate: '320kbps'
+  },
+  {
+    id: '2',
+    title: 'Midnight Jazz',
+    artist: 'Smooth Collective',
+    album: 'Night Sessions',
+    duration: 240,
+    genre: 'Jazz',
+    year: 2023,
+    coverArt: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: false,
+    playCount: 23,
+    dateAdded: new Date('2024-02-10'),
+    bpm: 120,
+    mood: 'Sophisticated',
+    bitrate: '256kbps'
+  },
+  {
+    id: '3',
+    title: 'Electric Dreams',
+    artist: 'Synth Wave',
+    album: 'Neon Nights',
+    duration: 210,
+    genre: 'Electronic',
+    year: 2024,
+    coverArt: 'https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: true,
+    playCount: 67,
+    dateAdded: new Date('2024-03-01'),
+    bpm: 128,
+    mood: 'Energetic',
+    bitrate: '320kbps'
+  },
+  {
+    id: '4',
+    title: 'Acoustic Morning',
+    artist: 'Folk Tales',
+    album: 'Simple Things',
+    duration: 195,
+    genre: 'Folk',
+    year: 2023,
+    coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: false,
+    playCount: 12,
+    dateAdded: new Date('2024-01-20'),
+    bpm: 95,
+    mood: 'Peaceful',
+    bitrate: '192kbps'
+  },
+  {
+    id: '5',
+    title: 'Urban Rhythm',
+    artist: 'City Sounds',
+    album: 'Street Life',
+    duration: 165,
+    genre: 'Hip-Hop',
+    year: 2024,
+    coverArt: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: true,
+    playCount: 89,
+    dateAdded: new Date('2024-02-28'),
+    bpm: 140,
+    mood: 'Confident',
+    bitrate: '320kbps'
+  },
+  {
+    id: '6',
+    title: 'Ocean Waves',
+    artist: 'Nature Sounds',
+    album: 'Relaxation',
+    duration: 300,
+    genre: 'Ambient',
+    year: 2024,
+    coverArt: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: false,
+    playCount: 34,
+    dateAdded: new Date('2024-03-10'),
+    bpm: 60,
+    mood: 'Calm',
+    bitrate: '256kbps'
+  },
+  {
+    id: '7',
+    title: 'Rock Anthem',
+    artist: 'The Rebels',
+    album: 'Revolution',
+    duration: 245,
+    genre: 'Rock',
+    year: 2023,
+    coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: false,
+    playCount: 56,
+    dateAdded: new Date('2024-01-05'),
+    bpm: 160,
+    mood: 'Powerful',
+    bitrate: '320kbps'
+  },
+  {
+    id: '8',
+    title: 'Classical Serenity',
+    artist: 'Orchestra Ensemble',
+    album: 'Timeless Classics',
+    duration: 420,
+    genre: 'Classical',
+    year: 2022,
+    coverArt: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=300&h=300&fit=crop',
+    audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
+    isFavorite: true,
+    playCount: 78,
+    dateAdded: new Date('2024-02-15'),
+    bpm: 72,
+    mood: 'Elegant',
+    bitrate: '320kbps'
+  },
+];
+
+const samplePlaylists: Playlist[] = [
+  {
+    id: '1',
+    name: 'Chill Mix',
+    description: 'Relaxing songs for study and work',
+    songs: ['1', '4', '6'],
+    coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
+    isPublic: true,
+    createdAt: new Date('2024-01-10'),
+    updatedAt: new Date('2024-03-01'),
+    color: 'blue'
+  },
+  {
+    id: '2',
+    name: 'Party Vibes',
+    description: 'High energy songs for parties',
+    songs: ['3', '5', '7'],
+    coverArt: 'https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=300&h=300&fit=crop',
+    isPublic: false,
+    createdAt: new Date('2024-02-01'),
+    updatedAt: new Date('2024-02-15'),
+    color: 'red'
+  },
+  {
+    id: '3',
+    name: 'Morning Routine',
+    description: 'Start your day right',
+    songs: ['4', '8'],
+    coverArt: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=300&fit=crop',
+    isPublic: true,
+    createdAt: new Date('2024-03-01'),
+    updatedAt: new Date('2024-03-15'),
+    color: 'green'
+  }
+];
+
+const MusicPlayerApp: React.FC<{ initialFile?: File }> = ({ initialFile }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
   
-  const [songs, setSongs] = useState<Song[]>([]);
-  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [songs, setSongs] = useState<Song[]>(() => sampleSongs);
+  const [playlists, setPlaylists] = useState<Playlist[]>(() => samplePlaylists);
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -97,7 +272,7 @@ const MusicPlayerApp: React.FC = () => {
   const [selectedPlaylist, setSelectedPlaylist] = useState<Playlist | null>(null);
   const [showCreatePlaylist, setShowCreatePlaylist] = useState(false);
   const [newPlaylistName, setNewPlaylistName] = useState('');
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [visualizer, setVisualizer] = useState<number[]>(Array(64).fill(0));
   const [showLyrics, setShowLyrics] = useState(false);
   const [sortBy, setSortBy] = useState<'title' | 'artist' | 'album' | 'duration' | 'dateAdded' | 'playCount'>('title');
@@ -109,205 +284,27 @@ const MusicPlayerApp: React.FC = () => {
     treble: 50,
     surround: false
   });
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
-  const [queue, setQueue] = useState<Song[]>([]);
+  const [queue] = useState<Song[]>([]);
   const [showQueue, setShowQueue] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragValue, setDragValue] = useState(0);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; songId: string } | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [selectedSongs, setSelectedSongs] = useState<Set<string>>(new Set());
   const [isSelectionMode, setIsSelectionMode] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
-  const [colorScheme, setColorScheme] = useState<string>('purple');
-  const [audioStats, setAudioStats] = useState({
-    totalSongs: 0,
-    totalDuration: 0,
-    totalPlays: 0,
-    favoriteCount: 0
-  });
 
-  // Sample songs data with more variety
+
+
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info') => setToast({ message, type }), []);
+
   useEffect(() => {
-    const sampleSongs: Song[] = [
-      {
-        id: '1',
-        title: 'Chill Vibes',
-        artist: 'Lo-Fi Beats',
-        album: 'Relaxing Sounds',
-        duration: 180,
-        genre: 'Lo-Fi',
-        year: 2023,
-        coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: true,
-        playCount: 45,
-        dateAdded: new Date('2024-01-15'),
-        bpm: 85,
-        mood: 'Relaxed',
-        bitrate: '320kbps'
-      },
-      {
-        id: '2',
-        title: 'Midnight Jazz',
-        artist: 'Smooth Collective',
-        album: 'Night Sessions',
-        duration: 240,
-        genre: 'Jazz',
-        year: 2023,
-        coverArt: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: false,
-        playCount: 23,
-        dateAdded: new Date('2024-02-10'),
-        bpm: 120,
-        mood: 'Sophisticated',
-        bitrate: '256kbps'
-      },
-      {
-        id: '3',
-        title: 'Electric Dreams',
-        artist: 'Synth Wave',
-        album: 'Neon Nights',
-        duration: 210,
-        genre: 'Electronic',
-        year: 2024,
-        coverArt: 'https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: true,
-        playCount: 67,
-        dateAdded: new Date('2024-03-01'),
-        bpm: 128,
-        mood: 'Energetic',
-        bitrate: '320kbps'
-      },
-      {
-        id: '4',
-        title: 'Acoustic Morning',
-        artist: 'Folk Tales',
-        album: 'Simple Things',
-        duration: 195,
-        genre: 'Folk',
-        year: 2023,
-        coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: false,
-        playCount: 12,
-        dateAdded: new Date('2024-01-20'),
-        bpm: 95,
-        mood: 'Peaceful',
-        bitrate: '192kbps'
-      },
-      {
-        id: '5',
-        title: 'Urban Rhythm',
-        artist: 'City Sounds',
-        album: 'Street Life',
-        duration: 165,
-        genre: 'Hip-Hop',
-        year: 2024,
-        coverArt: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: true,
-        playCount: 89,
-        dateAdded: new Date('2024-02-28'),
-        bpm: 140,
-        mood: 'Confident',
-        bitrate: '320kbps'
-      },
-      {
-        id: '6',
-        title: 'Ocean Waves',
-        artist: 'Nature Sounds',
-        album: 'Relaxation',
-        duration: 300,
-        genre: 'Ambient',
-        year: 2024,
-        coverArt: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: false,
-        playCount: 34,
-        dateAdded: new Date('2024-03-10'),
-        bpm: 60,
-        mood: 'Calm',
-        bitrate: '256kbps'
-      },
-      {
-        id: '7',
-        title: 'Rock Anthem',
-        artist: 'The Rebels',
-        album: 'Revolution',
-        duration: 245,
-        genre: 'Rock',
-        year: 2023,
-        coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: false,
-        playCount: 56,
-        dateAdded: new Date('2024-01-05'),
-        bpm: 160,
-        mood: 'Powerful',
-        bitrate: '320kbps'
-      },
-      {
-        id: '8',
-        title: 'Classical Serenity',
-        artist: 'Orchestra Ensemble',
-        album: 'Timeless Classics',
-        duration: 420,
-        genre: 'Classical',
-        year: 2022,
-        coverArt: 'https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae?w=300&h=300&fit=crop',
-        audioUrl: 'https://www.soundjay.com/misc/sounds/bell-ringing-05.wav',
-        isFavorite: true,
-        playCount: 78,
-        dateAdded: new Date('2024-02-15'),
-        bpm: 72,
-        mood: 'Elegant',
-        bitrate: '320kbps'
-      },
-    ];
-
-    const samplePlaylists: Playlist[] = [
-      {
-        id: '1',
-        name: 'Chill Mix',
-        description: 'Relaxing songs for study and work',
-        songs: ['1', '4', '6'],
-        coverArt: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
-        isPublic: true,
-        createdAt: new Date('2024-01-10'),
-        updatedAt: new Date('2024-03-01'),
-        color: 'blue'
-      },
-      {
-        id: '2',
-        name: 'Party Vibes',
-        description: 'High energy songs for parties',
-        songs: ['3', '5', '7'],
-        coverArt: 'https://images.unsplash.com/photo-1571330735066-03aaa9429d89?w=300&h=300&fit=crop',
-        isPublic: false,
-        createdAt: new Date('2024-02-01'),
-        updatedAt: new Date('2024-02-15'),
-        color: 'red'
-      },
-      {
-        id: '3',
-        name: 'Morning Routine',
-        description: 'Start your day right',
-        songs: ['4', '8'],
-        coverArt: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=300&fit=crop',
-        isPublic: true,
-        createdAt: new Date('2024-03-01'),
-        updatedAt: new Date('2024-03-15'),
-        color: 'green'
-      }
-    ];
-
-    setSongs(sampleSongs);
-    setPlaylists(samplePlaylists);
-  }, []);
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
 
   // Audio controls
   const togglePlayPause = useCallback(() => {
@@ -321,7 +318,7 @@ const MusicPlayerApp: React.FC = () => {
       });
     }
     setIsPlaying(!isPlaying);
-  }, [isPlaying, currentSong]);
+  }, [isPlaying, currentSong, showToast]);
 
   const playPreviousSong = useCallback(() => {
     if (!currentSong) return;
@@ -356,7 +353,7 @@ const MusicPlayerApp: React.FC = () => {
       s.id === song.id ? { ...s, playCount: s.playCount + 1 } : s
     ));
     showToast(`Now playing: ${song.title}`, 'success');
-  }, []);
+  }, [showToast]);
 
   // Audio event handlers
   useEffect(() => {
@@ -386,7 +383,7 @@ const MusicPlayerApp: React.FC = () => {
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
     };
-  }, [playNextSong, repeatMode]);
+  }, [playNextSong, repeatMode, showToast]);
 
   // Volume control
   useEffect(() => {
@@ -396,10 +393,23 @@ const MusicPlayerApp: React.FC = () => {
   }, [volume, isMuted]);
 
   // Progress bar control
+  const handleProgressChange = useCallback((e: React.MouseEvent<HTMLDivElement> | MouseEvent) => {
+    if (!progressRef.current || !audioRef.current || !currentSong) return;
+
+    const rect = progressRef.current.getBoundingClientRect();
+    const clientX = 'clientX' in e ? e.clientX : (e as MouseEvent).clientX;
+    const clickX = Math.max(0, Math.min(clientX - rect.left, rect.width));
+    const percentage = clickX / rect.width;
+    const newTime = percentage * currentSong.duration;
+
+    audioRef.current.currentTime = newTime;
+    setCurrentTime(newTime);
+  }, [currentSong]);
+
   const handleProgressMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
     setIsDragging(true);
     handleProgressChange(e);
-    
+
     const handleMouseMove = (e: MouseEvent) => {
       handleProgressChange(e);
     };
@@ -412,20 +422,7 @@ const MusicPlayerApp: React.FC = () => {
     
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
-  }, [currentSong]);
-
-  const handleProgressChange = useCallback((e: React.MouseEvent<HTMLDivElement> | MouseEvent) => {
-    if (!progressRef.current || !audioRef.current || !currentSong) return;
-
-    const rect = progressRef.current.getBoundingClientRect();
-    const clientX = 'clientX' in e ? e.clientX : (e as MouseEvent).clientX;
-    const clickX = Math.max(0, Math.min(clientX - rect.left, rect.width));
-    const percentage = clickX / rect.width;
-    const newTime = percentage * currentSong.duration;
-    
-    audioRef.current.currentTime = newTime;
-    setCurrentTime(newTime);
-  }, [currentSong]);
+  }, [handleProgressChange]);
 
   // Toggle favorite
   const toggleFavorite = useCallback((songId: string) => {
@@ -454,16 +451,23 @@ const MusicPlayerApp: React.FC = () => {
     setShowCreatePlaylist(false);
     setSelectedSongs(new Set());
     showToast('Playlist created successfully!', 'success');
-  }, [newPlaylistName, selectedSongs]);
+  }, [newPlaylistName, selectedSongs, showToast]);
 
-  const addToPlaylist = useCallback((playlistId: string, songId: string) => {
-    setPlaylists(prev => prev.map(playlist => 
-      playlist.id === playlistId && !playlist.songs.includes(songId)
-        ? { ...playlist, songs: [...playlist.songs, songId], updatedAt: new Date() }
-        : playlist
-    ));
-    showToast('Song added to playlist', 'success');
-  }, []);
+  useEffect(() => {
+    if (!initialFile) return;
+    const url = URL.createObjectURL(initialFile);
+    const frame = requestAnimationFrame(() => {
+      const song: Song = {
+        id: url, title: initialFile.name.replace(/\.[^/.]+$/, ''), artist: 'Unknown Artist', album: 'Unknown Album',
+        duration: 0, genre: 'Unknown', year: new Date().getFullYear(), coverArt: sampleSongs[0].coverArt,
+        audioUrl: url, isFavorite: false, playCount: 0, dateAdded: new Date(),
+      };
+      setSongs(items => [song, ...items]);
+      setCurrentSong(song);
+      setCurrentView('library');
+    });
+    return () => { cancelAnimationFrame(frame); URL.revokeObjectURL(url); };
+  }, [initialFile]);
 
   // File upload
   const handleFileUpload = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
@@ -495,13 +499,7 @@ const MusicPlayerApp: React.FC = () => {
       fileInputRef.current.value = '';
     }
     showToast('Files uploaded successfully!', 'success');
-  }, []);
-
-  // Show toast notification
-  const showToast = (message: string, type: 'success' | 'error' | 'info') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+  }, [showToast]);
 
   // Filter and sort songs
   const filteredSongs = songs.filter(song => {
@@ -544,15 +542,12 @@ const MusicPlayerApp: React.FC = () => {
 
   const genres = ['all', ...Array.from(new Set(songs.map(song => song.genre)))];
 
-  // Calculate audio stats
-  useEffect(() => {
-    setAudioStats({
+  const audioStats = {
       totalSongs: songs.length,
       totalDuration: songs.reduce((acc, song) => acc + song.duration, 0),
       totalPlays: songs.reduce((acc, song) => acc + song.playCount, 0),
       favoriteCount: songs.filter(song => song.isFavorite).length
-    });
-  }, [songs]);
+  };
 
   // Visualizer animation
   useEffect(() => {
@@ -563,8 +558,6 @@ const MusicPlayerApp: React.FC = () => {
           Math.random() * (isPlaying ? 100 : 20)
         ));
       }, 50);
-    } else {
-      setVisualizer(Array(64).fill(5));
     }
     return () => {
       if (interval) clearInterval(interval);
@@ -577,179 +570,60 @@ const MusicPlayerApp: React.FC = () => {
     setContextMenu({ x: e.clientX, y: e.clientY, songId });
   };
 
-  // Color scheme classes
-  const getColorClasses = () => {
-    switch (colorScheme) {
-      case 'blue': return {
-        primary: 'bg-blue-600 hover:bg-blue-700',
-        accent: 'text-blue-600',
-        border: 'border-blue-500',
-        light: 'bg-blue-500/10',
-        gradient: 'from-blue-600 to-blue-800'
-      };
-      case 'green': return {
-        primary: 'bg-green-600 hover:bg-green-700',
-        accent: 'text-green-600',
-        border: 'border-green-500',
-        light: 'bg-green-500/10',
-        gradient: 'from-green-600 to-green-800'
-      };
-      case 'red': return {
-        primary: 'bg-red-600 hover:bg-red-700',
-        accent: 'text-red-600',
-        border: 'border-red-500',
-        light: 'bg-red-500/10',
-        gradient: 'from-red-600 to-red-800'
-      };
-      default: return {
-        primary: 'bg-purple-600 hover:bg-purple-700',
-        accent: 'text-purple-600',
-        border: 'border-purple-500',
-        light: 'bg-purple-500/10',
-        gradient: 'from-purple-600 to-purple-800'
-      };
-    }
+  const colors = {
+    primary: 'stiya-media__primary',
+    accent: 'stiya-media__accent',
+    border: 'stiya-media__active-border',
+    light: 'stiya-media__tint',
+    gradient: 'from-gray-500 to-gray-800',
   };
 
-  const colors = getColorClasses();
-
   return (
-    <div className={`min-h-screen flex flex-col ${theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-      {/* Toast Notification */}
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 animate-in slide-in-from-right">
-          <div className={`flex items-center space-x-2 px-4 py-3 rounded-xl shadow-lg ${
-            toast.type === 'success' ? 'bg-green-600 text-white' :
-            toast.type === 'error' ? 'bg-red-600 text-white' :
-            'bg-blue-600 text-white'
-          }`}>
-            {toast.type === 'success' ? <Check size={20} /> :
-             toast.type === 'error' ? <Warning size={20} /> :
-             <Info size={20} />}
-            <span>{toast.message}</span>
-          </div>
+    <div className="stiya-media stiya-music" data-theme={theme} role="region" aria-label="Stiya Music Player">
+      {toast && <MediaToast notice={toast} dismiss={() => setToast(null)} />}
+      <MediaHeader title="Music Player" icon={Headphones} actions={<>
+        <button type="button" className="stiya-media__icon" aria-label={theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
+          title={theme === 'dark' ? 'Light appearance' : 'Dark appearance'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <button type="button" className="stiya-media__button stiya-media__primary" onClick={() => fileInputRef.current?.click()}>
+          <UploadSimple size={17} aria-hidden /> Import music
+        </button>
+      </>}>
+        <nav className="stiya-media__nav" aria-label="Music views">
+          {([
+            { key: 'home', label: 'Home', icon: House },
+            { key: 'library', label: 'Library', icon: MusicNotes },
+            { key: 'playlists', label: 'Playlists', icon: Playlist },
+            { key: 'favorites', label: 'Favorites', icon: HeartStraight },
+            { key: 'recent', label: 'Recent', icon: Clock },
+            { key: 'explore', label: 'Explore', icon: Compass },
+          ] as const).map(({ key, label, icon: Icon }) => <button type="button" key={key} aria-current={currentView === key ? 'page' : undefined}
+            onClick={() => setCurrentView(key)}><Icon size={17} aria-hidden /> {label}</button>)}
+        </nav>
+      </MediaHeader>
+      <div className="stiya-media__toolbar">
+        <div className="stiya-media__search">
+          <MagnifyingGlass size={17} aria-hidden />
+          <input type="search" className="stiya-media__field" aria-label="Search music" placeholder="Search music" value={searchQuery} onChange={event => setSearchQuery(event.target.value)} />
         </div>
-      )}
-
-      {/* Header */}
-      <header className={`border-b backdrop-blur-xl ${
-        theme === 'dark' 
-          ? 'bg-gray-800/95 border-gray-700/50' 
-          : 'bg-white/95 border-gray-200/50'
-      }`}>
-        <div className="flex items-center justify-between px-6 py-4">
-          {/* Logo */}
-          <div className="flex items-center space-x-3">
-            <div className={`p-2 rounded-xl ${colors.gradient} bg-gradient-to-br`}>
-              <Headphones size={24} className="text-white" weight="fill" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                MusicBox
-              </h1>
-              <p className="text-xs text-gray-500">Professional Edition</p>
-            </div>
-          </div>
-
-          {/* Navigation */}
-          <nav className="hidden lg:flex items-center space-x-1">
-            {[
-              { key: 'home', label: 'Home', icon: House },
-              { key: 'library', label: 'Library', icon: MusicNotes },
-              { key: 'playlists', label: 'Playlists', icon: Playlist },
-              { key: 'favorites', label: 'Favorites', icon: HeartStraight },
-              { key: 'recent', label: 'Recent', icon: Clock },
-              { key: 'explore', label: 'Explore', icon: Compass }
-            ].map(({ key, label, icon: Icon }) => (
-              <button
-                key={key}
-                onClick={() => setCurrentView(key as any)}
-                className={`flex items-center space-x-2 px-4 py-2 rounded-xl transition-all duration-200 ${
-                  currentView === key
-                    ? `${colors.primary} text-white shadow-lg`
-                    : theme === 'dark'
-                      ? 'text-gray-400 hover:bg-gray-700/50 hover:text-white'
-                      : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                }`}
-              >
-                <Icon size={18} weight={currentView === key ? 'fill' : 'regular'} />
-                <span className="font-medium">{label}</span>
-              </button>
-            ))}
-          </nav>
-
-          {/* Controls */}
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className={`flex items-center space-x-2 px-4 py-2 ${colors.primary} text-white rounded-xl transition-all duration-200 hover:shadow-lg`}
-            >
-              <UploadSimple size={18} />
-              <span className="hidden sm:inline font-medium">Upload</span>
-            </button>
-            
-            <div className="flex items-center space-x-1 bg-gray-100 dark:bg-gray-700 rounded-xl p-1">
-              {['purple', 'blue', 'green', 'red'].map((color) => (
-                <button
-                  key={color}
-                  onClick={() => setColorScheme(color)}
-                  className={`w-6 h-6 rounded-lg transition-all duration-200 ${
-                    color === 'purple' ? 'bg-purple-600' :
-                    color === 'blue' ? 'bg-blue-600' :
-                    color === 'green' ? 'bg-green-600' :
-                    'bg-red-600'
-                  } ${colorScheme === color ? 'ring-2 ring-white ring-offset-2 dark:ring-offset-gray-700' : ''}`}
-                />
-              ))}
-            </div>
-            
-            <button
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className={`p-2 rounded-xl transition-all duration-200 ${
-                theme === 'dark' ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
-              }`}
-            >
-              {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-
-            <button
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200"
-            >
-              <SidebarSimple size={20} />
-            </button>
-          </div>
+        <div className="stiya-media__group">
+          <button type="button" className="stiya-media__button" aria-expanded={isSidebarOpen} onClick={() => setIsSidebarOpen(open => !open)}><SidebarSimple size={17} aria-hidden /> Library tools</button>
+          <button type="button" className="stiya-media__icon" aria-label="List view" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><ListBullets size={18} aria-hidden /></button>
+          <button type="button" className="stiya-media__icon" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}><Queue size={18} aria-hidden /></button>
         </div>
-      </header>
+      </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="stiya-music__body flex min-h-0 flex-1 overflow-hidden">
         {/* Sidebar */}
         {isSidebarOpen && (
-          <aside className={`w-72 border-r overflow-y-auto ${
+          <aside className={`stiya-music__sidebar border-r overflow-y-auto ${
             theme === 'dark' 
               ? 'bg-gray-800/50 border-gray-700/50' 
               : 'bg-white/50 border-gray-200/50'
           }`}>
-            {/* Search */}
-            <div className="p-4">
-              <div className="relative">
-                <MagnifyingGlass size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search music..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all duration-200 ${
-                    theme === 'dark'
-                      ? 'bg-gray-700/50 border-gray-600 text-white placeholder-gray-400'
-                      : 'bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500'
-                  }`}
-                />
-              </div>
-            </div>
-
             {/* Stats */}
-            <div className="px-4 pb-4">
+            <div className="px-4 pt-4 pb-4">
               <div className="grid grid-cols-2 gap-2">
                 <div className={`p-3 rounded-xl ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'}`}>
                   <MusicNote size={20} className={colors.accent} />
@@ -770,8 +644,8 @@ const MusicPlayerApp: React.FC = () => {
                 <label className="block text-sm font-medium mb-2 text-gray-500">Sort by</label>
                 <select
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all duration-200 ${
+                  onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                  className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:border-gray-500 transition-all duration-200 ${
                     theme === 'dark'
                       ? 'bg-gray-700/50 border-gray-600 text-white'
                       : 'bg-gray-50 border-gray-300 text-gray-900'
@@ -791,7 +665,7 @@ const MusicPlayerApp: React.FC = () => {
                 <select
                   value={filterGenre}
                   onChange={(e) => setFilterGenre(e.target.value)}
-                  className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all duration-200 ${
+                  className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:border-gray-500 transition-all duration-200 ${
                     theme === 'dark'
                       ? 'bg-gray-700/50 border-gray-600 text-white'
                       : 'bg-gray-50 border-gray-300 text-gray-900'
@@ -805,31 +679,6 @@ const MusicPlayerApp: React.FC = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium mb-2 text-gray-500">View Mode</label>
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`flex-1 py-2 rounded-xl transition-all duration-200 ${
-                      viewMode === 'list' 
-                        ? `${colors.primary} text-white` 
-                        : theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'
-                    }`}
-                  >
-                    <ListBullets size={18} className="mx-auto" />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={`flex-1 py-2 rounded-xl transition-all duration-200 ${
-                      viewMode === 'grid' 
-                        ? `${colors.primary} text-white` 
-                        : theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'
-                    }`}
-                  >
-                    <Queue size={18} className="mx-auto" />
-                  </button>
-                </div>
-              </div>
             </div>
 
             {/* Playlists */}
@@ -839,7 +688,7 @@ const MusicPlayerApp: React.FC = () => {
                   <h3 className="font-semibold">My Playlists</h3>
                   <button
                     onClick={() => setShowCreatePlaylist(true)}
-                    className="p-1.5 rounded-xl hover:bg-gray-700/50 transition-all duration-200"
+                    className="p-1.5 rounded-xl hover:bg-[var(--media-hover)] transition-all duration-200"
                   >
                     <Plus size={18} />
                   </button>
@@ -857,7 +706,7 @@ const MusicPlayerApp: React.FC = () => {
                         selectedPlaylist?.id === playlist.id
                           ? `${colors.primary} text-white shadow-lg`
                           : theme === 'dark'
-                            ? 'hover:bg-gray-700/50'
+                            ? 'hover:bg-[var(--media-hover)]'
                             : 'hover:bg-gray-100'
                       }`}
                     >
@@ -874,7 +723,7 @@ const MusicPlayerApp: React.FC = () => {
                       <div className="flex-1 min-w-0">
                         <p className="font-medium truncate">{playlist.name}</p>
                         <p className={`text-sm truncate ${
-                          selectedPlaylist?.id === playlist.id ? 'text-purple-200' : 'text-gray-500'
+                          selectedPlaylist?.id === playlist.id ? 'opacity-75' : 'text-gray-500'
                         }`}>
                           {playlist.songs.length} songs
                         </p>
@@ -897,14 +746,14 @@ const MusicPlayerApp: React.FC = () => {
         )}
 
         {/* Main Content */}
-        <main className="flex-1 flex flex-col overflow-hidden">
+        <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
           {/* Content Header */}
-          <div className={`px-6 py-6 border-b backdrop-blur-xl ${
+          <div className={`stiya-music__section-header border-b ${
             theme === 'dark' ? 'border-gray-700/50' : 'border-gray-200/50'
           }`}>
-            <div className="flex items-center justify-between">
+            <div className="stiya-media__section-heading">
               <div>
-                <h2 className="text-3xl font-bold">
+                <h2>
                   {currentView === 'home' && 'Home'}
                   {currentView === 'library' && 'Music Library'}
                   {currentView === 'playlists' && (selectedPlaylist ? selectedPlaylist.name : 'Playlists')}
@@ -964,14 +813,14 @@ const MusicPlayerApp: React.FC = () => {
               viewMode === 'list' ? (
                 <div className="space-y-1 p-4">
                   {/* Table Header */}
-                  <div className={`flex items-center space-x-4 px-3 py-2 text-sm font-medium ${
+                  <div className={`stiya-music__track-row flex items-center gap-2 px-3 py-2 text-sm font-medium ${
                     theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
                   }`}>
                     <div className="w-8 text-center">#</div>
                     <div className="w-12"></div>
                     <div className="flex-1">Title</div>
-                    <div className="hidden md:block w-32">Genre</div>
-                    <div className="hidden lg:block w-24">Duration</div>
+                    <div className="stiya-music__secondary-column hidden md:block w-32">Genre</div>
+                    <div className="stiya-music__secondary-column hidden lg:block w-24">Duration</div>
                     <div className="w-24 text-right">Actions</div>
                   </div>
 
@@ -1061,14 +910,14 @@ const MusicPlayerApp: React.FC = () => {
                       </div>
 
                       {/* Duration */}
-                      <div className={`hidden lg:block w-24 text-sm ${
+                      <div className={`stiya-music__secondary-column hidden lg:block w-24 text-sm ${
                         theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
                       }`}>
                         {formatTime(song.duration)}
                       </div>
 
                       {/* Actions */}
-                      <div className="flex items-center space-x-1 w-24 justify-end">
+                      <div className="stiya-music__track-actions flex flex-none items-center gap-1 justify-end">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1092,7 +941,7 @@ const MusicPlayerApp: React.FC = () => {
                               e.stopPropagation();
                               setContextMenu({ x: e.clientX, y: e.clientY, songId: song.id });
                             }}
-                            className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-700/50 transition-all duration-200"
+                            className="p-2 rounded-lg text-gray-400 hover:text-current hover:bg-[var(--media-hover)] transition-all duration-200"
                           >
                             <DotsThree size={18} />
                           </button>
@@ -1103,12 +952,12 @@ const MusicPlayerApp: React.FC = () => {
                 </div>
               ) : (
                 // Grid View
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 p-4">
+                <div className="stiya-music__grid">
                   {filteredSongs.map((song) => (
                     <div
                       key={song.id}
-                      className={`group cursor-pointer rounded-xl overflow-hidden transition-all duration-200 ${
-                        theme === 'dark' ? 'bg-gray-800/50 hover:bg-gray-700/50' : 'bg-white hover:shadow-xl'
+                      className={`stiya-media__card group cursor-pointer overflow-hidden transition-colors ${
+                        theme === 'dark' ? 'bg-gray-800/50 hover:bg-[var(--media-hover)]' : 'bg-white hover:bg-gray-50'
                       }`}
                       onClick={() => playSong(song)}
                     >
@@ -1145,8 +994,8 @@ const MusicPlayerApp: React.FC = () => {
               )
             ) : (
               <div className="flex items-center justify-center h-full">
-                <div className="text-center py-12">
-                  <MusicNotes size={64} className={`mx-auto mb-4 ${
+                <div className="stiya-media__empty">
+                  <MusicNotes size={32} className={`mx-auto mb-4 ${
                     theme === 'dark' ? 'text-gray-600' : 'text-gray-400'
                   }`} />
                   <h3 className="text-lg font-medium mb-2">No songs found</h3>
@@ -1167,7 +1016,7 @@ const MusicPlayerApp: React.FC = () => {
 
           {/* Now Playing Sidebar */}
           {showNowPlaying && currentSong && (
-            <div className={`w-80 border-l overflow-y-auto ${
+            <div className={`stiya-music__now-playing border-l overflow-y-auto ${
               theme === 'dark' ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'
             }`}>
               <div className="p-6">
@@ -1175,7 +1024,7 @@ const MusicPlayerApp: React.FC = () => {
                   <h3 className="font-semibold">Now Playing</h3>
                   <button
                     onClick={() => setShowNowPlaying(false)}
-                    className="p-1.5 rounded-lg hover:bg-gray-700/50 transition-all duration-200"
+                    className="p-1.5 rounded-lg hover:bg-[var(--media-hover)] transition-all duration-200"
                   >
                     <X size={18} />
                   </button>
@@ -1248,14 +1097,14 @@ const MusicPlayerApp: React.FC = () => {
 
       {/* Player Bar */}
       {currentSong && (
-        <div className={`border-t backdrop-blur-xl ${
+        <div className={`stiya-music__player border-t ${
           theme === 'dark' 
             ? 'bg-gray-800/95 border-gray-700/50' 
             : 'bg-white/95 border-gray-200/50'
         }`}>
-          <div className="flex items-center justify-between px-6 py-4">
+          <div className="stiya-music__player-layout">
             {/* Current Song Info */}
-            <div className="flex items-center space-x-4 flex-1 min-w-0">
+            <div className="stiya-music__player-song flex items-center gap-2 min-w-0">
               <div className="relative group">
                 <img
                   src={currentSong.coverArt}
@@ -1288,15 +1137,15 @@ const MusicPlayerApp: React.FC = () => {
             </div>
 
             {/* Player Controls */}
-            <div className="flex flex-col items-center space-y-2 flex-1 max-w-2xl">
+            <div className="stiya-music__player-transport flex flex-col items-center gap-1 min-w-0">
               {/* Control Buttons */}
-              <div className="flex items-center space-x-4">
+              <div className="flex items-center gap-1">
                 <button
                   onClick={() => setIsShuffled(!isShuffled)}
                   className={`p-2 rounded-xl transition-all duration-200 ${
                     isShuffled 
                       ? colors.accent
-                      : 'text-gray-400 hover:text-white'
+                      : 'text-gray-400 hover:text-current'
                   }`}
                   title="Shuffle"
                 >
@@ -1305,7 +1154,7 @@ const MusicPlayerApp: React.FC = () => {
 
                 <button
                   onClick={playPreviousSong}
-                  className="p-2 rounded-xl text-gray-400 hover:text-white transition-all duration-200"
+                  className="p-2 rounded-xl text-gray-400 hover:text-current transition-all duration-200"
                   title="Previous"
                 >
                   <SkipBack size={24} weight="fill" />
@@ -1321,7 +1170,7 @@ const MusicPlayerApp: React.FC = () => {
 
                 <button
                   onClick={playNextSong}
-                  className="p-2 rounded-xl text-gray-400 hover:text-white transition-all duration-200"
+                  className="p-2 rounded-xl text-gray-400 hover:text-current transition-all duration-200"
                   title="Next"
                 >
                   <SkipForward size={24} weight="fill" />
@@ -1334,7 +1183,7 @@ const MusicPlayerApp: React.FC = () => {
                   className={`p-2 rounded-xl transition-all duration-200 relative ${
                     repeatMode !== 'none' 
                       ? colors.accent
-                      : 'text-gray-400 hover:text-white'
+                      : 'text-gray-400 hover:text-current'
                   }`}
                   title={`Repeat ${repeatMode}`}
                 >
@@ -1364,7 +1213,7 @@ const MusicPlayerApp: React.FC = () => {
                     }`}
                     style={{ 
                       width: `${(currentTime / currentSong.duration) * 100}%`,
-                      background: `linear-gradient(to right, ${colorScheme === 'purple' ? '#9333ea' : colorScheme === 'blue' ? '#2563eb' : colorScheme === 'green' ? '#16a34a' : '#dc2626'}, #ec4899)`
+                      background: 'var(--media-action)'
                     }}
                   >
                     <div className={`absolute right-0 top-1/2 transform translate-x-1/2 -translate-y-1/2 w-4 h-4 bg-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity ${
@@ -1379,16 +1228,16 @@ const MusicPlayerApp: React.FC = () => {
             </div>
 
             {/* Volume and Additional Controls */}
-            <div className="flex items-center space-x-4 flex-1 justify-end">
+            <div className="stiya-music__player-options flex items-center gap-1 justify-end">
               {/* Mini Visualizer */}
-              <div className="hidden lg:flex items-end space-x-0.5 h-8">
+              <div className="stiya-music__meter hidden lg:flex items-end space-x-0.5 h-8">
                 {visualizer.slice(0, 24).map((height, index) => (
                   <div
                     key={index}
                     className={`w-0.5 rounded-full transition-all duration-75`}
                     style={{ 
                       height: `${Math.max(2, height * 0.3)}px`,
-                      background: `linear-gradient(to top, ${colorScheme === 'purple' ? '#9333ea' : colorScheme === 'blue' ? '#2563eb' : colorScheme === 'green' ? '#16a34a' : '#dc2626'}, #ec4899)`
+                      background: 'var(--media-muted)'
                     }}
                   />
                 ))}
@@ -1398,7 +1247,7 @@ const MusicPlayerApp: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <button
                   onClick={() => setIsMuted(!isMuted)}
-                  className="p-2 rounded-xl text-gray-400 hover:text-white transition-all duration-200"
+                  className="p-2 rounded-xl text-gray-400 hover:text-current transition-all duration-200"
                 >
                   {isMuted || volume === 0 ? (
                     <SpeakerX size={20} weight="fill" />
@@ -1406,7 +1255,7 @@ const MusicPlayerApp: React.FC = () => {
                     <SpeakerHigh size={20} weight="fill" />
                   )}
                 </button>
-                <div className="w-24 hidden sm:block">
+                <div className="stiya-music__volume w-24 hidden sm:block">
                   <input
                     type="range"
                     min="0"
@@ -1418,9 +1267,9 @@ const MusicPlayerApp: React.FC = () => {
                       setVolume(newVolume);
                       setIsMuted(newVolume === 0);
                     }}
-                    className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer slider-thumb"
+                    className="w-full accent-neutral-700 cursor-pointer"
                     style={{
-                      background: `linear-gradient(to right, ${colorScheme === 'purple' ? '#9333ea' : colorScheme === 'blue' ? '#2563eb' : colorScheme === 'green' ? '#16a34a' : '#dc2626'} ${volume * 100}%, #374151 ${volume * 100}%)`
+                      accentColor: 'var(--media-action)'
                     }}
                   />
                 </div>
@@ -1433,7 +1282,7 @@ const MusicPlayerApp: React.FC = () => {
                   className={`p-2 rounded-xl transition-all duration-200 ${
                     showLyrics 
                       ? colors.accent
-                      : 'text-gray-400 hover:text-white'
+                      : 'text-gray-400 hover:text-current'
                   }`}
                   title="Lyrics"
                 >
@@ -1445,7 +1294,7 @@ const MusicPlayerApp: React.FC = () => {
                   className={`p-2 rounded-xl transition-all duration-200 ${
                     showQueue 
                       ? colors.accent
-                      : 'text-gray-400 hover:text-white'
+                      : 'text-gray-400 hover:text-current'
                   }`}
                   title="Queue"
                 >
@@ -1457,7 +1306,7 @@ const MusicPlayerApp: React.FC = () => {
                   className={`p-2 rounded-xl transition-all duration-200 ${
                     showEqualizer 
                       ? colors.accent
-                      : 'text-gray-400 hover:text-white'
+                      : 'text-gray-400 hover:text-current'
                   }`}
                   title="Equalizer"
                 >
@@ -1528,7 +1377,7 @@ const MusicPlayerApp: React.FC = () => {
 
       {/* Create Playlist Modal */}
       {showCreatePlaylist && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in">
           <div className={`max-w-md w-full rounded-2xl p-6 shadow-2xl ${
             theme === 'dark' ? 'bg-gray-800' : 'bg-white'
           }`}>
@@ -1536,7 +1385,7 @@ const MusicPlayerApp: React.FC = () => {
               <h3 className="text-xl font-bold">Create Playlist</h3>
               <button
                 onClick={() => setShowCreatePlaylist(false)}
-                className="p-1.5 rounded-xl hover:bg-gray-700/50 transition-all duration-200"
+                className="p-1.5 rounded-xl hover:bg-[var(--media-hover)] transition-all duration-200"
               >
                 <X size={20} />
               </button>
@@ -1550,7 +1399,7 @@ const MusicPlayerApp: React.FC = () => {
                   value={newPlaylistName}
                   onChange={(e) => setNewPlaylistName(e.target.value)}
                   placeholder="My Awesome Playlist"
-                  className={`w-full px-4 py-3 rounded-xl border-2 focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all duration-200 ${
+                  className={`w-full px-4 py-3 rounded-xl border-2 focus:ring-2 focus:border-gray-500 transition-all duration-200 ${
                     theme === 'dark'
                       ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                       : 'bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500'
@@ -1596,8 +1445,8 @@ const MusicPlayerApp: React.FC = () => {
 
       {/* Lyrics Panel */}
       {showLyrics && currentSong && (
-        <div className="fixed inset-y-0 right-0 w-96 bg-gray-900/95 backdrop-blur-xl text-white shadow-2xl z-40 overflow-y-auto animate-in slide-in-from-right">
-          <div className="sticky top-0 bg-gray-900/95 backdrop-blur-xl p-6 border-b border-gray-800">
+        <div className="stiya-music__details absolute inset-y-0 right-0 shadow-xl z-40 overflow-y-auto animate-in slide-in-from-right">
+          <div className="stiya-music__details-header sticky top-0 p-4 border-b">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold">Lyrics</h3>
               <button
@@ -1623,9 +1472,9 @@ const MusicPlayerApp: React.FC = () => {
           
           <div className="p-6 space-y-4">
             <div className="space-y-3 text-center leading-relaxed">
-              <div className="inline-flex items-center space-x-2 px-3 py-1 bg-purple-600/20 rounded-full">
-                <MusicNote size={16} className="text-purple-400" />
-                <span className="text-sm text-purple-300">Synced Lyrics</span>
+              <div className="inline-flex items-center space-x-2 px-3 py-1 stiya-media__tint rounded-full">
+                <MusicNote size={16} className="stiya-media__accent" />
+                <span className="text-sm stiya-media__accent">Synced Lyrics</span>
               </div>
               <p className="text-lg text-gray-300 mt-6">
                 🎵 Lyrics will appear here in time with the music 🎵
@@ -1640,8 +1489,8 @@ const MusicPlayerApp: React.FC = () => {
 
       {/* Queue Panel */}
       {showQueue && (
-        <div className="fixed inset-y-0 right-0 w-96 bg-gray-900/95 backdrop-blur-xl text-white shadow-2xl z-40 overflow-y-auto animate-in slide-in-from-right">
-          <div className="sticky top-0 bg-gray-900/95 backdrop-blur-xl p-6 border-b border-gray-800">
+        <div className="stiya-music__details absolute inset-y-0 right-0 shadow-xl z-40 overflow-y-auto animate-in slide-in-from-right">
+          <div className="stiya-music__details-header sticky top-0 p-4 border-b">
             <div className="flex items-center justify-between mb-6">
               <h3 className="text-xl font-bold">Queue</h3>
               <button

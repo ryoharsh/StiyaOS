@@ -1,0 +1,150 @@
+.stiya-games__browser, .stiya-games__play {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.stiya-games__browser[hidden] { display: none; }
+.stiya-games .stiya-media__toolbar { flex: none; }
+.stiya-games__content { background: var(--media-soft); }
+.stiya-games__feature {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  min-height: clamp(205px, 32cqi, 305px);
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid #343842;
+  border-radius: 13px;
+  background: #20232a;
+  color: #fff;
+}
+.stiya-games__feature-copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 10px;
+  padding: clamp(16px, 4.6cqi, 46px);
+  padding-inline-end: 8px;
+}
+.stiya-games__feature-copy > p:first-child {
+  color: #c1cad8;
+  font-size: 11px;
+  font-weight: 670;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.stiya-games__feature h2 {
+  overflow-wrap: anywhere;
+  font-size: clamp(24px, 5cqi, 55px);
+  font-weight: 700;
+  letter-spacing: -.05em;
+  line-height: 1.02;
+}
+.stiya-games__description {
+  display: -webkit-box;
+  max-width: 36ch;
+  overflow: hidden;
+  color: #d1d6de;
+  font-size: clamp(12px, 1.55cqi, 15px);
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.stiya-games__feature .stiya-media__button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.stiya-games__feature .stiya-media__button svg { flex: none; }
+.stiya-games__art { position: relative; display: grid; min-width: 0; overflow: hidden; place-items: center; background: #e8e9eb; }
+.stiya-games__art img { width: 100%; height: 100%; position: absolute; object-fit: cover; inset: 0; }
+.stiya-games__art-fallback { color: #8a8d95; }
+.stiya-games__art[data-local="true"] {
+  background: radial-gradient(ellipse at 72% 28%, #526078, #2a303b 75%);
+}
+.stiya-games__feature .stiya-games__art:not([data-local="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #20232a, transparent 20%);
+}
+.stiya-games__preview-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: clamp(3px, .6cqi, 7px);
+  width: min(65%, 208px);
+  padding: clamp(5px, 1cqi, 11px);
+  border: 1px solid #c8cde744;
+  border-radius: 12px;
+  background: #191c25c7;
+  box-shadow: 0 12px 25px #0004;
+  color: #f0f1f4;
+  transform: rotate(-9deg);
+}
+.stiya-games__preview-board span {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #fff1;
+  border-radius: 4px;
+  background: #ffffff1a;
+  font-size: clamp(8px, 1.45cqi, 14px);
+  font-variant-numeric: tabular-nums;
+}
+.stiya-games__preview-board span[data-highlight="true"] { color: #292d34; background: #e1e7f2; font-weight: 700; }
+.stiya-games__availability {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 17px;
+  padding: 7px 9px;
+  border: 1px solid var(--media-line);
+  border-radius: 8px;
+  background: var(--media-surface);
+  color: var(--media-muted);
+  font-size: 12px;
+}
+.stiya-games__availability .stiya-media__button { min-height: 29px; padding: 4px 7px; font-size: 12px; }
+.stiya-games__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.stiya-games__card { overflow: hidden; min-width: 0; }
+.stiya-games__card .stiya-games__art { aspect-ratio: 1.9; }
+.stiya-games__card .stiya-games__preview-board { width: min(48%, 112px); gap: 3px; padding: 5px; border-radius: 7px; }
+.stiya-games__card .stiya-games__preview-board span { font-size: 8px; }
+.stiya-games__card-details { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px; padding: 9px; }
+.stiya-games__card-details :is(h3, p) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stiya-games__card-details h3 { font-size: 14px; font-weight: 650; }
+.stiya-games__card-details p { color: var(--media-muted); font-size: 11px; }
+.stiya-games__play-header { display: flex; gap: 10px; align-items: center; padding: 8px 13px; border-bottom: 1px solid var(--media-line); }
+.stiya-games__play-header h2 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 680; }
+.stiya-games__remote, .stiya-games__signal { position: relative; flex: 1; min-height: 0; }
+.stiya-games__webview { display: flex; width: 100%; height: 100%; }
+.stiya-games__remote-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: var(--media-soft); }
+.stiya-games__remote-overlay .stiya-media__empty { padding-inline: 18px; }
+.stiya-games__signal { display: grid; justify-items: center; align-items: start; overflow: auto; padding: 16px; background: var(--media-soft); }
+.stiya-games__signal-inner { align-self: center; width: min(100%, 305px); text-align: center; }
+.stiya-games__signal-stats { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 13px; color: var(--media-muted); }
+.stiya-games__signal-stats strong { color: var(--media-ink); font-variant-numeric: tabular-nums; }
+.stiya-games__signal-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.stiya-games__signal-board button {
+  display: grid; aspect-ratio: 1; place-items: center; border: 1px solid var(--media-line); border-radius: 8px;
+  background: var(--media-surface); font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums;
+}
+.stiya-games__signal-board button:not(:disabled):hover { background: var(--media-hover); }
+.stiya-games__signal-board button[data-cleared="true"] { background: #e5ece8; color: #35624b; }
+.stiya-games__signal-board button[data-mistake="true"] { border-color: #9c4545; color: #9c4545; }
+.stiya-games__signal-status { margin: 10px 0; color: var(--media-muted); font-size: 13px; }
+@container stiya-media (max-width: 510px) {
+  .stiya-games__feature { grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); }
+  .stiya-games__feature-copy { gap: 8px; }
+  .stiya-games__feature .stiya-games__preview-board { width: min(82%, 140px); }
+  .stiya-games__grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 154px), 1fr)); }
+  .stiya-games__card-details { grid-template-columns: minmax(0, 1fr) auto; }
+  .stiya-games__card-details .stiya-media__primary { grid-column: 1 / -1; }
+}

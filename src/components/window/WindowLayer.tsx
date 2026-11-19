@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Window } from './Window';
 import type { WindowManager } from '../../hooks/useWindowManager';
  
@@ -6,7 +7,7 @@ interface WindowLayerProps {
   constraintEl: HTMLElement | null;
 }
  
-export function WindowLayer({ manager, constraintEl }: WindowLayerProps) {
+export const WindowLayer = memo(function WindowLayer({ manager, constraintEl }: WindowLayerProps) {
   return (
     <>
       {manager.windows.map(instance => (
@@ -19,4 +20,4 @@ export function WindowLayer({ manager, constraintEl }: WindowLayerProps) {
       ))}
     </>
   );
-}
+});

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { BatteryStatus } from '../types';
+import { useStiyaSettings } from '../store/useStiyaSettings';
  
 export function useBattery(): BatteryStatus | null {
   const [status, setStatus] = useState<BatteryStatus | null>(null);
@@ -7,14 +8,18 @@ export function useBattery(): BatteryStatus | null {
   useEffect(() => {
     if (!('getBattery' in navigator)) return;
  
-    let battery: any = null;
+    type BrowserBattery = EventTarget & { level: number; charging: boolean };
+    const batteryNavigator = navigator as Navigator & { getBattery: () => Promise<BrowserBattery> };
+    let battery: BrowserBattery | null = null;
+    let disposed = false;
  
     const update = () => {
       if (!battery) return;
       setStatus({ level: battery.level * 100, charging: battery.charging });
     };
  
-    (navigator as any).getBattery().then((b: any) => {
+    batteryNavigator.getBattery().then((b) => {
+      if (disposed) return;
       battery = b;
       update();
       b.addEventListener('levelchange', update);
@@ -22,6 +27,7 @@ export function useBattery(): BatteryStatus | null {
     }).catch(() => {});
  
     return () => {
+      disposed = true;
       if (battery) {
         battery.removeEventListener('levelchange', update);
         battery.removeEventListener('chargingchange', update);
@@ -40,22 +46,18 @@ export interface ClockState {
 }
  
 export function useClock(): ClockState {
-  const format = (): ClockState => {
-    const now = new Date();
-    return {
-      timeShort: now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
-      timeFull: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
-      dateShort: now.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }),
-      dateFull: now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-    };
-  };
- 
-  const [state, setState] = useState<ClockState>(format);
- 
+  const hour12 = !useStiyaSettings(state => state.preferences.clock24Hours);
+  const [now, setNow] = useState(() => new Date());
+
   useEffect(() => {
-    const id = window.setInterval(() => setState(format()), 1000);
+    const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
- 
-  return state;
+
+  return {
+      timeShort: now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12 }),
+      timeFull: now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12 }),
+      dateShort: now.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' }),
+      dateFull: now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  };
 }

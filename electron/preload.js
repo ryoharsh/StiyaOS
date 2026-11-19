@@ -23,3 +23,23 @@ contextBridge.exposeInMainWorld("networkAPI", {
         }
     },
 });
+
+contextBridge.exposeInMainWorld('stiyaBrowser', {
+    listDownloads: (partition) => ipcRenderer.invoke('stiya-browser:downloads', partition),
+    disposePrivate: (partition) => ipcRenderer.invoke('stiya-browser:dispose-private', partition),
+    savePagePdf: (id) => ipcRenderer.invoke('stiya-browser:save-pdf', id),
+    listCookieSites: () => ipcRenderer.invoke('stiya-browser:cookie-sites'),
+    clearSiteData: (request) => ipcRenderer.invoke('stiya-browser:clear-data', request),
+    onDownloadFinished: (callback) => {
+        const channel = 'stiya-browser:download-finished';
+        const listener = (_event, download) => callback(download);
+        ipcRenderer.on(channel, listener);
+        return () => ipcRenderer.removeListener(channel, listener);
+    },
+    onGuestAction: (callback) => {
+        const channel = 'stiya-browser:guest-action';
+        const listener = (_event, guestId, action) => callback(guestId, action);
+        ipcRenderer.on(channel, listener);
+        return () => ipcRenderer.removeListener(channel, listener);
+    },
+});

@@ -1,41 +1,68 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import { memo, type KeyboardEvent } from 'react';
+import { GlobeIcon, WarningCircleIcon, XIcon } from '@phosphor-icons/react';
+import type { BrowserTab } from '../browserState';
 
 interface ChromeTabProps {
-    title: string;
-    favicon: string;
-    isActive: boolean;
-    onClose: () => void;
-    onClick: () => void;
+  tab: BrowserTab;
+  active: boolean;
+  panelId: string;
+  onSelect: (id: string) => void;
+  onClose: (id: string) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>, id: string) => void;
 }
 
-const ChromeTab: React.FC<ChromeTabProps> = ({ title, favicon, isActive, onClose, onClick }) => {
-    return (
-        <div
-            onClick={onClick}
-            className={`flex items-center gap-2 px-4 py-2 w-48 ${
-                isActive 
-                    ? 'bg-white text-gray-900' 
-                    : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            } rounded-t-lg cursor-pointer group relative`}
-        >
-            {favicon ? (
-                <img src={favicon} alt="favicon" width={16} height={16} className="w-4 h-4" />
-            ) : (
-                <div className="w-4 h-4 rounded-full bg-gray-400" />
-            )}
-            <span className="flex-1 truncate text-sm">{title}</span>
-            <button
-                onClick={(e) => {
-                    e.stopPropagation();
-                    onClose();
-                }}
-                className={`opacity-0 group-hover:opacity-100 hover:bg-gray-300 p-1 rounded-full transition-opacity duration-200`}
-            >
-                <X size={14} />
-            </button>
-        </div>
-    );
-};
-
-export default ChromeTab;
+export default memo(function ChromeTab({ tab, active, panelId, onSelect, onClose, onKeyDown }: ChromeTabProps) {
+  const title = tab.error ? 'Page unavailable' : tab.title;
+  return (
+    <div className="stiya-browser__tab" data-active={active}>
+      <button
+        type="button"
+        id={panelId + '-label'}
+        role="tab"
+        aria-selected={active}
+        aria-controls={panelId}
+        tabIndex={active ? 0 : -1}
+        className="stiya-browser__tab-label"
+        title={tab.group ? tab.group + ' / ' + title : title}
+        onClick={() => onSelect(tab.id)}
+        onAuxClick={event => {
+          if (event.button === 1) {
+            event.preventDefault();
+            onClose(tab.id);
+          }
+        }}
+        onKeyDown={event => onKeyDown(event, tab.id)}
+      >
+        {tab.loading ? (
+          <span className="stiya-browser__spinner" aria-label="Loading" />
+        ) : tab.error ? (
+          <WarningCircleIcon size={16} className="stiya-browser__tab-error" aria-hidden />
+        ) : tab.favicon ? (
+          <span className="stiya-browser__favicon">
+            <GlobeIcon size={15} aria-hidden />
+            <img
+              key={tab.favicon}
+              src={tab.favicon}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={event => { event.currentTarget.hidden = true; }}
+            />
+          </span>
+        ) : (
+          <GlobeIcon size={15} aria-hidden />
+        )}
+        {tab.group && <span className="stiya-browser__tab-group" title={tab.group}>{tab.group}</span>}
+        <span className="stiya-browser__tab-title">{title}</span>
+      </button>
+      <button
+        type="button"
+        className="stiya-browser__tab-close"
+        title="Close tab"
+        aria-label={'Close ' + title}
+        onClick={() => onClose(tab.id)}
+      >
+        <XIcon size={13} aria-hidden />
+      </button>
+    </div>
+  );
+});

@@ -60,10 +60,10 @@ export interface ConnectionResult {
 declare global {
   interface Window {
     networkAPI: {
-      scanWifi: () => Promise<any>;
-      connectWifi: (ssid: string, password: string) => Promise<any>;
-      disconnectWifi: () => Promise<any>;
-      getStatus: () => Promise<any>;
+      scanWifi: () => Promise<WifiNetwork[]>;
+      connectWifi: (ssid: string, password: string) => Promise<ConnectionResult>;
+      disconnectWifi: () => Promise<ConnectionResult>;
+      getStatus: () => Promise<NetworkStatus>;
     };
   }
 }
@@ -122,6 +122,8 @@ export interface WindowInstance {
   name: string;
   icon: string;
   state: WindowState;
+  restoreState?: 'open' | 'maximized';
+  snap?: 'left' | 'right';
   position: WindowPosition;    // restored position (not maximized position)
   size: WindowSize;            // restored size
   zIndex: number;
@@ -155,12 +157,14 @@ export type PanelKey =
   | null;
 
 export interface ContextMenuPosition {
+  appId?: string;
   x: number;
   y: number;
 }
 
 export interface TaskbarPreview {
   appId: string;
+  bottom: number;
   anchorX: number;   // center x of the taskbar icon
 }
 

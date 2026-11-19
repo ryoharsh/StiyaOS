@@ -1,0 +1,164 @@
+.stiya-camera {
+  --camera-ink: #212121;
+  --camera-muted: #595959;
+  --camera-line: #e4e4e4;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  color: var(--camera-ink);
+  background: #fff;
+  container: stiya-camera / inline-size;
+}
+
+.stiya-camera button { cursor: pointer; }
+.stiya-camera button:disabled { cursor: default; opacity: .46; }
+.stiya-camera :is(button, select, input):focus-visible { outline: 2px solid #606060; outline-offset: 2px; }
+
+.stiya-camera__toolbar,
+.stiya-camera__footer { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.stiya-camera__toolbar {
+  min-height: 47px;
+  gap: 7px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--camera-line);
+}
+.stiya-camera__tools { display: flex; align-items: center; gap: 3px; }
+.stiya-camera__tools button,
+.stiya-camera__panel header button {
+  width: 33px;
+  height: 33px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: #3b3b3b;
+}
+.stiya-camera__tools button:hover,
+.stiya-camera__tools button[aria-pressed="true"],
+.stiya-camera__panel header button:hover { background: #efefef; }
+
+.stiya-camera__status,
+.stiya-camera__power,
+.stiya-camera__utility {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--camera-muted);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.stiya-camera__status { grid-column: 2; font-variant-numeric: tabular-nums; }
+.stiya-camera__live { width: 6px; height: 6px; border-radius: 50%; background: #3c3c3c; }
+.stiya-camera__power { grid-column: 3; justify-self: end; min-height: 33px; padding-inline: 8px; border-radius: 8px; }
+.stiya-camera__power:hover:not(:disabled),
+.stiya-camera__utility:hover:not(:disabled) { background: #efefef; }
+
+.stiya-camera__stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  background: #f6f6f6;
+  container-type: size;
+}
+.stiya-camera__stage[data-live="true"] { background: #171717; }
+
+.stiya-camera__frame {
+  position: relative;
+  overflow: hidden;
+  width: min(100cqw, calc(100cqh * var(--camera-ratio)));
+  aspect-ratio: var(--camera-ratio);
+}
+.stiya-camera__frame[data-visible="false"] { opacity: 0; pointer-events: none; }
+.stiya-camera__frame video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.stiya-camera__grid { position: absolute; inset: 0; pointer-events: none; }
+.stiya-camera__grid i { position: absolute; background: #fff9; box-shadow: 0 0 2px #0007; }
+.stiya-camera__grid i:nth-child(1), .stiya-camera__grid i:nth-child(2) { width: 1px; height: 100%; }
+.stiya-camera__grid i:nth-child(1) { inset-inline-start: 33.333%; }
+.stiya-camera__grid i:nth-child(2) { inset-inline-start: 66.666%; }
+.stiya-camera__grid i:nth-child(3), .stiya-camera__grid i:nth-child(4) { inset-inline-start: 0; width: 100%; height: 1px; }
+.stiya-camera__grid i:nth-child(3) { top: 33.333%; }
+.stiya-camera__grid i:nth-child(4) { top: 66.666%; }
+
+.stiya-camera__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 10px;
+  overflow: auto;
+  padding: 14px;
+  text-align: center;
+}
+.stiya-camera__mark { width: 54px; height: 54px; flex: none; display: grid; place-items: center; border: 1px solid var(--camera-line); border-radius: 16px; background: #fff; }
+.stiya-camera__empty h2 { font-size: clamp(16px, 3cqi, 22px); font-weight: 650; }
+.stiya-camera__empty p { max-width: 42ch; font-size: 13px; color: var(--camera-muted); }
+.stiya-camera__primary { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 14px; min-height: 33px; border-radius: 8px; color: white; background: #292929; font-size: 12px; }
+.stiya-camera__primary:hover { background: #424242; }
+.stiya-camera__recording { position: absolute; top: 12px; left: 12px; padding: 6px 9px; border-radius: 7px; display: flex; align-items: center; gap: 6px; color: #fff; background: #161616db; font-variant-numeric: tabular-nums; font-size: 12px; }
+.stiya-camera__recording span { width: 7px; height: 7px; border-radius: 50%; background: #f16060; }
+.stiya-camera__countdown { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; background: #0006; color: #fff; }
+.stiya-camera__countdown strong { font-size: clamp(34px, 14cqi, 78px); line-height: 1; font-variant-numeric: tabular-nums; }
+.stiya-camera__countdown button { font-size: 12px; padding: 6px 10px; border-radius: 7px; background: #171717d9; }
+.stiya-camera__notice { position: absolute; z-index: 1; inset: auto 9px 8px auto; max-width: calc(100% - 18px); padding: 7px 10px; border-radius: 8px; color: #fff; background: #272727ec; font-size: 12px; }
+
+.stiya-camera__footer {
+  border-top: 1px solid var(--camera-line);
+  gap: 6px;
+  padding: 9px 14px 11px;
+}
+.stiya-camera__capture { display: grid; justify-items: center; gap: 7px; }
+.stiya-camera__footer-side { min-width: 0; display: flex; justify-content: flex-start; align-items: center; }
+.stiya-camera__footer-options { justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
+.stiya-camera__modes, .stiya-camera__zoom { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: #f0f0f0; }
+.stiya-camera__modes button, .stiya-camera__zoom button { padding: 4px 8px; border-radius: 6px; white-space: nowrap; font-size: 12px; }
+.stiya-camera__modes button[aria-pressed="true"], .stiya-camera__zoom button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 2px #0002; }
+.stiya-camera__zoom { max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+.stiya-camera__zoom button { padding-inline: 5px; }
+.stiya-camera__gallery { display: grid; place-items: center; flex: none; width: 43px; height: 43px; border: 1px solid var(--camera-line); border-radius: 10px; background: #f5f5f5; overflow: hidden; color: #444; }
+.stiya-camera__gallery img { width: 100%; height: 100%; object-fit: cover; }
+.stiya-camera__utility { min-height: 32px; padding: 3px 6px; border-radius: 8px; }
+.stiya-camera__shutter { width: 49px; height: 49px; display: grid; place-items: center; border: 2px solid #343434; border-radius: 50%; }
+.stiya-camera__shutter span { width: 37px; height: 37px; border-radius: 50%; background: #292929; }
+.stiya-camera__shutter[data-video="true"] span { background: #ce2828; }
+.stiya-camera__shutter[data-recording="true"] span { width: 21px; height: 21px; border-radius: 5px; }
+.stiya-camera__shutter:active:not(:disabled) { transform: scale(.94); }
+
+.stiya-camera__overlay { position: absolute; z-index: 2; inset: 0; display: flex; justify-content: flex-end; }
+.stiya-camera__scrim { position: absolute; inset: 0; background: #0003; }
+.stiya-camera__panel { position: relative; display: flex; flex-direction: column; width: min(100%, 340px); min-width: 0; background: #fff; border-inline-start: 1px solid var(--camera-line); box-shadow: -5px 0 24px #0002; }
+.stiya-camera__panel header { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 7px 10px 7px 14px; border-bottom: 1px solid var(--camera-line); }
+.stiya-camera__panel h2 { font-size: 16px; font-weight: 650; }
+.stiya-camera__panel-body { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
+.stiya-camera__panel fieldset { display: grid; min-width: 0; gap: 11px; margin-bottom: 11px; }
+.stiya-camera__panel label { display: grid; min-width: 0; gap: 5px; font-size: 12px; }
+.stiya-camera__panel select { width: 100%; min-height: 33px; padding: 4px 7px; border: 1px solid var(--camera-line); border-radius: 7px; background: #f7f7f7; }
+.stiya-camera__settings-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stiya-camera__panel label.stiya-camera__checkbox { display: flex; align-items: center; gap: 7px; }
+.stiya-camera__checkbox input { width: 15px; height: 15px; accent-color: #333; }
+.stiya-camera__hint { color: var(--camera-muted); margin-bottom: 9px; font-size: 12px; }
+.stiya-camera__capture-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.stiya-camera__capture-list button { position: relative; display: grid; place-items: center; min-width: 0; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 9px; background: #f3f3f3; }
+.stiya-camera__capture-list img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.stiya-camera__capture-list span { position: absolute; right: 5px; bottom: 5px; color: #fff; background: #222d; padding: 2px 5px; border-radius: 4px; font-size: 10px; }
+.stiya-camera__review { display: block; width: 100%; max-height: 34vh; object-fit: contain; border-radius: 8px; background: #181818; margin-block: 8px; }
+.stiya-camera__review-actions { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
+.stiya-camera__text-button { padding: 5px; border-radius: 5px; font-size: 12px; }
+.stiya-camera__text-button:hover { background: #efefef; }
+
+@container stiya-camera (max-width: 480px) {
+  .stiya-camera__toolbar { padding-inline: 6px; }
+  .stiya-camera__toolbar, .stiya-camera__footer { gap: 4px; }
+  .stiya-camera__footer { padding-inline: 8px; }
+  .stiya-camera__tools button { width: 28px; }
+  .stiya-camera__status { font-size: 10px; }
+  .stiya-camera__power span { display: none; }
+  .stiya-camera__zoom button { font-size: 10px; padding-inline: 3px; }
+  .stiya-camera__footer-options { gap: 2px; }
+}

@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import type { WebviewTag } from 'electron';
 
 interface WebViewAppProp {
     url: string;

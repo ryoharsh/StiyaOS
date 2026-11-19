@@ -189,3 +189,9 @@ body {
   height: 100%;
   touch-action: none;
 }
+
+.stiya-window-snap-preview { display: none; position: absolute; top: 0; height: 100%; background: #ffffff24; border: 2px solid #ffffffab; border-radius: 12px; pointer-events: none; }
+.stiya-window-snap-preview[data-side] { display: block; }
+.stiya-window-snap-preview[data-side="left"] { left: 0; width: 50%; }
+.stiya-window-snap-preview[data-side="right"] { right: 0; width: 50%; }
+.stiya-window-snap-preview[data-side="maximize"] { inset-inline: 0; }

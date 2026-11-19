@@ -1,0 +1,195 @@
+.stiya-clock,
+.stiya-clock-notices {
+  --clock-bg: #fff;
+  --clock-rail: #f7f7f6;
+  --clock-card: #fff;
+  --clock-soft: #f5f5f4;
+  --clock-line: #e5e5e3;
+  --clock-outline: #bababb;
+  --clock-text: #252525;
+  --clock-muted: #5e5e5d;
+  --clock-accent: #383838;
+  --clock-selected: #ececeb;
+  --clock-hover: #f1f1ef;
+  --clock-on-accent: #fff;
+}
+
+.stiya-clock {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--clock-bg);
+  color: var(--clock-text);
+  color-scheme: light;
+  container: stiya-clock / inline-size;
+}
+.stiya-clock__layout { display: grid; grid-template: minmax(0, 1fr) / 182px minmax(0, 1fr); height: 100%; }
+.stiya-clock :is(button, input, select):focus-visible, .stiya-clock-notice button:focus-visible { outline: 2px solid var(--clock-accent); outline-offset: -2px; }
+.stiya-clock button { cursor: pointer; }
+.stiya-clock button:disabled { cursor: default; opacity: .4; }
+
+.stiya-clock__sidebar { padding: 22px 12px; border-inline-end: 1px solid var(--clock-line); background: var(--clock-rail); }
+.stiya-clock__brand { display: flex; align-items: center; gap: 9px; margin: 0 7px 24px; font-size: 17px; }
+.stiya-clock__brand > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--clock-selected); color: var(--clock-accent); }
+.stiya-clock__sidebar nav { display: grid; gap: 4px; }
+.stiya-clock__sidebar nav button {
+  display: flex; align-items: center; gap: 9px; min-height: 41px; width: 100%; padding: 6px 9px;
+  border: 1px solid transparent; border-radius: 8px; color: var(--clock-muted); font-size: 13px; text-align: start;
+}
+.stiya-clock__sidebar nav button svg { flex: none; }
+.stiya-clock__sidebar nav button:hover { background: var(--clock-card); color: var(--clock-text); }
+.stiya-clock__sidebar nav button[aria-current] { background: var(--clock-selected); border-color: var(--clock-line); color: var(--clock-accent); font-weight: 650; }
+
+.stiya-clock__main { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: clamp(15px, 3.4cqi, 31px); }
+.stiya-clock__header { margin-block-end: clamp(14px, 2.4cqi, 22px); }
+.stiya-clock__header h1 { font-size: clamp(25px, 3.6cqi, 35px); font-weight: 680; letter-spacing: -.045em; line-height: 1.15; }
+.stiya-clock__header p { margin-top: 6px; color: var(--clock-muted); font-size: 13px; }
+.stiya-clock__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 42%);
+  align-items: center;
+  gap: 14px;
+  min-height: 300px;
+  padding: clamp(19px, 3.5cqi, 33px);
+  border: 1px solid var(--clock-line);
+  border-radius: 17px;
+  background: linear-gradient(125deg, var(--clock-card) 35%, var(--clock-soft));
+}
+.stiya-clock__readout { min-width: 0; }
+.stiya-clock__eyebrow { display: inline-flex; align-items: center; gap: 7px; color: var(--clock-accent); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.stiya-clock__eyebrow > span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.stiya-clock__digital { display: flex; align-items: center; gap: 8px; margin: 9px 0 7px; font-size: clamp(38px, 8.8cqi, 101px); line-height: .95; white-space: nowrap; }
+.stiya-clock__digital, .stiya-clock__counter { font-variant-numeric: tabular-nums; font-weight: 660; letter-spacing: -.065em; }
+.stiya-clock__digital-side { display: grid; color: var(--clock-accent); font-size: .31em; line-height: 1.08; letter-spacing: -.025em; }
+.stiya-clock__digital-side small { color: var(--clock-muted); font-size: .46em; letter-spacing: .1em; }
+.stiya-clock__date { color: var(--clock-muted); font-size: clamp(12px, 1.75cqi, 15px); }
+.stiya-clock__format { display: inline-flex; margin-block-start: 20px; padding: 3px; gap: 3px; border: 1px solid var(--clock-line); border-radius: 8px; }
+.stiya-clock__format button, .stiya-clock__presets button { white-space: nowrap; border-radius: 5px; padding: 5px 8px; color: var(--clock-muted); font-size: 11px; font-weight: 590; }
+.stiya-clock__format button:is([aria-pressed="true"], :hover), .stiya-clock__presets button:is([aria-pressed="true"], :hover) { background: var(--clock-selected); color: var(--clock-accent); }
+
+.stiya-clock__face {
+  position: relative;
+  isolation: isolate;
+  justify-self: center;
+  width: min(100%, 234px);
+  aspect-ratio: 1;
+  border: 1px solid var(--clock-outline);
+  border-radius: 50%;
+  background: var(--clock-card);
+  box-shadow: 0 0 0 6px #e9e9e750, inset 0 0 26px #00000006;
+}
+.stiya-clock__tick {
+  position: absolute; inset: 5%; border-radius: 50%;
+  transform: rotate(var(--angle));
+}
+.stiya-clock__tick::before {
+  content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 3%;
+  transform: translateX(-50%); border-radius: 2px; background: #91918f;
+}
+.stiya-clock__tick[data-major="true"]::before { height: 5%; width: 2px; background: var(--clock-muted); }
+.stiya-clock__numeral { position: absolute; font-size: clamp(10px, 1.9cqi, 17px); font-weight: 650; color: var(--clock-text); line-height: 1; }
+.stiya-clock__numeral--top { top: 15%; left: 50%; transform: translateX(-50%); }
+.stiya-clock__numeral--right { right: 15%; top: 50%; transform: translateY(-50%); }
+.stiya-clock__numeral--bottom { bottom: 15%; left: 50%; transform: translateX(-50%); }
+.stiya-clock__numeral--left { left: 15%; top: 50%; transform: translateY(-50%); }
+.stiya-clock__hand { position: absolute; bottom: 50%; left: 50%; width: 4px; background: var(--clock-text); border-radius: 6px; transform: translateX(-50%) rotate(var(--angle)); transform-origin: center bottom; }
+.stiya-clock__hand--hour { height: 22%; width: 5px; }
+.stiya-clock__hand--minute { height: 32%; }
+.stiya-clock__hand--second { height: 38%; width: 2px; background: #777776; }
+.stiya-clock__pivot { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--clock-accent); }
+
+.stiya-clock__summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; margin-top: 12px; }
+.stiya-clock__summary-item { display: flex; width: 100%; min-width: 0; align-items: center; gap: 9px; min-height: 64px; padding: 10px; text-align: start; border: 1px solid var(--clock-line); border-radius: 11px; background: var(--clock-card); }
+button.stiya-clock__summary-item:hover { border-color: var(--clock-outline); background: var(--clock-soft); }
+.stiya-clock__summary-item small, .stiya-clock__summary-item strong { display: block; }
+.stiya-clock__summary-item small { color: var(--clock-muted); font-size: 11px; }
+.stiya-clock__summary-item strong { font-size: 13px; font-weight: 630; overflow-wrap: anywhere; }
+.stiya-clock__tile-icon { display: grid; flex: none; width: 34px; height: 34px; place-items: center; border-radius: 8px; color: var(--clock-accent); background: var(--clock-soft); }
+.stiya-clock__offset, .stiya-clock__summary-arrow { flex: none; margin-inline-start: auto; color: var(--clock-muted); font-size: 11px; }
+
+.stiya-clock__section { padding: clamp(13px, 2.3cqi, 23px); border: 1px solid var(--clock-line); border-radius: 15px; background: var(--clock-card); }
+.stiya-clock__section-head, .stiya-clock__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stiya-clock__section-head { justify-content: space-between; gap: 12px; }
+.stiya-clock__section-head h2 { font-size: 18px; font-weight: 650; }
+.stiya-clock__section-head p, .stiya-clock__empty p { margin-top: 4px; color: var(--clock-muted); font-size: 12px; }
+.stiya-clock__button { display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 38px; padding: 6px 11px; border: 1px solid var(--clock-line); border-radius: 8px; font-size: 13px; font-weight: 620; white-space: nowrap; }
+.stiya-clock__button:not(:disabled):hover { border-color: var(--clock-outline); background: var(--clock-hover); }
+.stiya-clock__button--primary { border-color: var(--clock-accent); background: var(--clock-accent); color: var(--clock-on-accent); }
+.stiya-clock .stiya-clock__button--primary:focus-visible { outline-color: var(--clock-on-accent); }
+.stiya-clock__button--primary:not(:disabled):hover { border-color: var(--clock-text); background: var(--clock-text); }
+.stiya-clock__empty { display: grid; justify-items: center; gap: 5px; padding: 62px 10px; text-align: center; }
+.stiya-clock__empty svg { color: var(--clock-accent); }
+.stiya-clock__empty h3 { font-size: 17px; font-weight: 620; }
+.stiya-clock__alarm-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(168px,100%),1fr)); gap: 11px; margin-top: 15px; padding: 12px; border: 1px solid var(--clock-line); border-radius: 10px; background: var(--clock-rail); }
+.stiya-clock__alarm-form label, .stiya-clock__duration label { display: grid; align-content: start; gap: 4px; min-width: 0; color: var(--clock-muted); font-size: 12px; }
+.stiya-clock__alarm-form :is(input,select), .stiya-clock__duration input { display: block; width: 100%; min-width: 0; min-height: 36px; padding: 5px 7px; border: 1px solid var(--clock-outline); border-radius: 6px; color: var(--clock-text); background: var(--clock-bg); font-size: 13px; user-select: text; }
+.stiya-clock__alarm-form .stiya-clock__actions { grid-column: 1 / -1; }
+.stiya-clock__alarms { display: grid; gap: 8px; margin-top: 14px; }
+.stiya-clock__alarms li { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 1px solid var(--clock-line); border-radius: 9px; background: var(--clock-rail); }
+.stiya-clock__alarm-edit { display: grid; flex: 1; gap: 2px; min-width: 0; padding: 3px 5px; border-radius: 5px; text-align: start; }
+.stiya-clock__alarm-edit:hover { background: var(--clock-card); }
+.stiya-clock__alarm-edit strong { font-size: clamp(20px, 3cqi, 27px); font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.stiya-clock__alarm-edit > span, .stiya-clock__separator { color: var(--clock-muted); font-size: 12px; overflow-wrap: anywhere; }
+.stiya-clock__alarms li[data-enabled="false"] .stiya-clock__alarm-edit strong { color: var(--clock-muted); }
+.stiya-clock__switch { flex: none; width: 36px; height: 21px; padding: 3px; border-radius: 20px; background: #8a8a88; }
+.stiya-clock__switch span { display: block; width: 15px; height: 15px; border-radius: 50%; background: var(--clock-on-accent); }
+.stiya-clock__switch[aria-checked="true"] { background: var(--clock-accent); }
+.stiya-clock__switch[aria-checked="true"] span { transform: translateX(15px); background: var(--clock-on-accent); }
+.stiya-clock__icon-button { display: grid; flex: none; width: 32px; height: 32px; place-items: center; border-radius: 7px; color: var(--clock-muted); }
+.stiya-clock__icon-button:hover { background: #f9eded; color: #963f42; }
+
+.stiya-clock__instrument, .stiya-clock__stopwatch { display: grid; justify-items: center; gap: 13px; text-align: center; }
+.stiya-clock__instrument .stiya-clock__actions, .stiya-clock__stopwatch .stiya-clock__actions { justify-content: center; }
+.stiya-clock__ring { display: grid; place-items: center; width: min(210px, 100%); aspect-ratio: 1; padding: 5px; border-radius: 50%; background: conic-gradient(var(--clock-accent) var(--progress), var(--clock-line) 0); }
+.stiya-clock__ring-inner { display: flex; align-items: center; justify-content: center; flex-direction: column; width: 100%; height: 100%; border-radius: 50%; background: var(--clock-rail); }
+.stiya-clock__counter { font-size: clamp(33px, 6.4cqi, 64px); line-height: 1.15; white-space: nowrap; }
+.stiya-clock__ring .stiya-clock__counter { margin-top: 5px; font-size: clamp(27px, 5.1cqi, 39px); }
+.stiya-clock__counter small { color: var(--clock-accent); font-size: .55em; }
+.stiya-clock__presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.stiya-clock__presets button { border: 1px solid var(--clock-line); padding: 5px 9px; }
+.stiya-clock__duration { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; width: min(260px,100%); }
+.stiya-clock__duration input { text-align: center; font-variant-numeric: tabular-nums; }
+.stiya-clock__stopwatch { padding: 25px 0; }
+.stiya-clock__laps { width: 100%; margin-top: 8px; border-collapse: collapse; text-align: start; font-variant-numeric: tabular-nums; font-size: 13px; }
+.stiya-clock__laps :is(th, td) { padding: 8px 4px; border-top: 1px solid var(--clock-line); }
+.stiya-clock__laps thead { color: var(--clock-muted); }
+
+.stiya-clock-notices { position: fixed; inset: 12px 12px auto auto; z-index: 50000; display: grid; gap: 8px; max-width: calc(100vw - 24px); max-height: 55vh; overflow: auto; }
+.stiya-clock-notice { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 9px; min-width: min(280px, calc(100vw - 24px)); max-width: 355px; padding: 9px; border: 1px solid var(--clock-line); border-radius: 11px; background: var(--clock-card); color: var(--clock-text); box-shadow: 0 7px 23px #0002; }
+.stiya-clock-notice-icon { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 8px; background: var(--clock-soft); color: var(--clock-accent); }
+.stiya-clock-notice small, .stiya-clock-notice strong { display: block; overflow-wrap: anywhere; }
+.stiya-clock-notice small { color: var(--clock-muted); font-size: 11px; }
+.stiya-clock-notice strong { font-size: 14px; }
+.stiya-clock-notice button { display: grid; width: 31px; height: 31px; place-items: center; border-radius: 6px; color: var(--clock-muted); cursor: pointer; }
+.stiya-clock-notice button:hover { background: var(--clock-hover); }
+
+@container stiya-clock (max-width: 700px) {
+  .stiya-clock__layout { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .stiya-clock__sidebar { grid-column: 1 / -1; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--clock-line); }
+  .stiya-clock__brand { display: none; }
+  .stiya-clock__sidebar nav { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .stiya-clock__sidebar nav button { justify-content: center; min-height: 35px; }
+  .stiya-clock__main { grid-column: 1 / -1; }
+}
+@container stiya-clock (max-width: 490px) {
+  .stiya-clock__sidebar nav button { flex-direction: column; gap: 2px; padding: 4px 1px; font-size: 11px; }
+  .stiya-clock__hero { min-height: auto; grid-template-columns: minmax(0,1fr) minmax(0,34%); padding: 16px 12px; gap: 10px; }
+  .stiya-clock__digital { gap: 5px; }
+  .stiya-clock__format { margin-top: 12px; }
+  .stiya-clock__summary { grid-template-columns: minmax(0,1fr); }
+}
+@container stiya-clock (max-width: 340px) {
+  .stiya-clock__hero { grid-template-columns: minmax(0,1fr); }
+  .stiya-clock__face { width: min(110px, 100%); }
+}
+
+.stiya-clock__alarm-time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  min-width: 0;
+}
+.stiya-clock__alarm-time[data-format="24"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stiya-clock__alarm-time legend { margin-bottom: 3px; color: var(--clock-text); font-size: 12px; font-weight: 650; }
+.stiya-clock__alarm-time input { font-variant-numeric: tabular-nums; }
+.stiya-clock__alarm-form > label { align-self: end; }

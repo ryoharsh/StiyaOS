@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSetupStore } from "../../store/useSetupStore";
 import BACKGROUND from '../../assets/backgrounds/bg3.jpg';

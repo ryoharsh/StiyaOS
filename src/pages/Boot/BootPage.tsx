@@ -5,7 +5,6 @@ import { useSetupStore } from "../../store/useSetupStore";
 
 export default function BootPage() {
 
-    const wizardData = useSetupStore((s) => s.wizardData);
     const isSetupDone = useSetupStore((s) => s.isSetupDone);
     const [progress, setProgress] = useState(0);
     const navigate = useNavigate();
@@ -28,8 +27,6 @@ export default function BootPage() {
     useEffect(() => {
         if (progress >= 100) {
             const timer = setTimeout(() => {
-                // const isStored = !!wizardData.pin && !!wizardData.pcName && !!wizardData.auth?.token;
-                
                 if (isSetupDone) {
                     navigate('/lockScreen');
                 } else {
@@ -40,7 +37,7 @@ export default function BootPage() {
             return () => clearTimeout(timer);
         }
 
-    }, [progress, navigate]);
+    }, [progress, navigate, isSetupDone]);
 
     return (
         <div className="w-screen h-screen bg-[#F9FAFB] flex flex-col items-center justify-center">

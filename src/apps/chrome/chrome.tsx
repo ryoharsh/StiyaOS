@@ -1,491 +1,521 @@
-import DEFAULT_USER from '../../assets/dev_icon.png';
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useEffectEvent, useId, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  XIcon,
-  PlusIcon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ArrowClockwiseIcon,
-  HouseIcon,
-  GlobeIcon,
-  ShieldCheckIcon,
-  LockSimpleIcon,
+  ArrowClockwiseIcon, ArrowLeftIcon, ArrowRightIcon, ArrowSquareOutIcon, ShieldCheckIcon,
+  GlobeIcon, HouseIcon, MagnifyingGlassIcon, PlusIcon, StarIcon, DotsThreeVerticalIcon, WarningCircleIcon, XIcon,
 } from '@phosphor-icons/react';
+import BrowserGuest, { type GuestHandle } from './BrowserGuest';
+import ChromeTab from './components/ChromeTab';
+import { BrowserMenu, BrowserTools, type BrowserPanel, type MenuAction } from './components/BrowserMenu';
+import { WindowChromeContext } from '../../components/window/windowChrome';
+import { useAppManager } from '../../context/useAppManager';
+import { useSetupStore } from '../../store/useSetupStore';
+import stiyaMark from '../../assets/logo_grad.png';
+import gitHubIcon from '../../assets/appIcons/github.png';
+import youTubeIcon from '../../assets/appIcons/youtube.png';
+import docsIcon from '../../assets/appIcons/docs.png';
+import wikipediaIcon from '../../assets/appIcons/wikipedia.ico';
+import BrowserLibrary from './components/BrowserLibrary';
+import { savedAddress, useBrowserLibrary, type BrowserCommand, type LibraryView } from './browserLibrary';
+import { BROWSER_PARTITION, browserReducer, createTab, displayHost, HOME_URL, initialBrowserState, resolveAddress, websiteUrl } from './browserState';
+import './browser.css';
 
-interface WebViewAppProp {
-  url: string;
-  onTitleChange?: (title: string) => void;
-  onFaviconChange?: (favicon: string) => void;
-  onNavigationStateChange?: (canGoBack: boolean, canGoForward: boolean) => void;
-  onLoadingChange?: (loading: boolean) => void;
+const shortcuts = [
+  { label: 'Wikipedia', url: 'https://www.wikipedia.org/', icon: wikipediaIcon },
+  { label: 'GitHub', url: 'https://github.com/', icon: gitHubIcon },
+  { label: 'YouTube', url: 'https://www.youtube.com/', icon: youTubeIcon },
+  { label: 'Google Docs', url: 'https://docs.google.com/', icon: docsIcon },
+];
+
+function shortcutCommand(event: KeyboardEvent): BrowserCommand | undefined {
+  if (event.nativeEvent.isComposing) return;
+  if (event.ctrlKey || event.metaKey) {
+    if (event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === 'tab' || key === 'pageup' || key === 'pagedown') {
+      return event.shiftKey || key === 'pageup' ? 'previous' : 'next';
+    }
+    if (key === 't') return event.shiftKey ? 'reopen' : 'new';
+    if (event.shiftKey && key === 'delete') return 'siteData';
+    if (event.shiftKey && key === 'o') return 'bookmarks';
+    if (key === 'n') return event.shiftKey ? 'privateWindow' : 'window';
+    if (key === '+' || key === '=') return 'zoomIn';
+    if (event.shiftKey) return;
+    if (key === 'j') return 'downloads';
+    if (key === 'f') return 'find';
+    if (key === 'p') return 'print';
+    if (key === '-') return 'zoomOut';
+    if (key === '0') return 'zoomReset';
+    if (key === 'd') return 'bookmark';
+    if (key === 'h') return 'history';
+    if (key === 'w') return 'close';
+    if (key === 'l') return 'address';
+    if (key === 'r') return 'reload';
+  }
+  if (event.altKey && event.key === 'ArrowLeft') return 'back';
+  if (event.altKey && event.key === 'ArrowRight') return 'forward';
+  if (event.key === 'F5') return 'reload';
 }
 
-function WebViewApps({ url, onTitleChange, onFaviconChange, onNavigationStateChange, onLoadingChange }: WebViewAppProp) {
-  const webviewRef = useRef<Electron.WebviewTag | null>(null);
-  const isLoadingRef = useRef(false);
+export default function ChromeBrowser({ privatePartition }: { privatePartition?: string }) {
+  const privateMode = Boolean(privatePartition);
+  const root = useRef<HTMLElement>(null);
+  const privateCleanup = useRef<number | undefined>(undefined);
+  const windowChrome = useContext(WindowChromeContext);
+  const { allApps, openApp, windowManager, openAssistant } = useAppManager();
+  const profile = useSetupStore(state => state.wizardData.auth);
+  const prefix = useId();
+  const partition = privatePartition ?? BROWSER_PARTITION;
+  const [state, dispatch] = useReducer(browserReducer, undefined, initialBrowserState);
+  const [addressDraft, setAddressDraft] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [library, setLibrary] = useState<LibraryView | BrowserPanel | 'menu' | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [findText, setFindText] = useState('');
+  const [notice, setNotice] = useState('');
+  const findInput = useRef<HTMLInputElement>(null);
+  const searchEngine = useBrowserLibrary(state => state.searchEngine);
+  const toggleBookmark = useBrowserLibrary(state => state.toggleBookmark);
+  const libraryButton = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLElement>(null);
+  const menuOpen = library === 'menu';
+  const address = useRef<HTMLInputElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const guests = useRef(new Map<string, GuestHandle>());
+  const nextId = useRef(0);
+  const embedded = /\bElectron\//i.test(navigator.userAgent) || Boolean(window.stiyaBrowser);
+  const active = state.tabs.find(tab => tab.id === state.activeId)!;
+  const shownUrl = active.pendingUrl ?? active.url;
+  const isHome = shownUrl === HOME_URL && !active.error;
+  const addressValue = addressDraft ?? (shownUrl === HOME_URL ? '' : shownUrl);
+  const site = websiteUrl(shownUrl);
+  const currentPage = active.error || active.pendingUrl ? null : savedAddress(active.url);
+  const pageReady = embedded && !!active.initialUrl && !active.loading && !isHome && !active.error;
+  const groups = new Map<string, number>();
+  for (const tab of state.tabs) if (tab.group) groups.set(tab.group, (groups.get(tab.group) ?? 0) + 1);
+  const bookmarked = useBrowserLibrary(state => state.bookmarks.some(page => page.url === currentPage));
 
-  useEffect(() => {
-    const webview = webviewRef.current;
-    if (webview) {
-      const handleDidStartLoading = () => onLoadingChange?.(true);
-      const handleDidStopLoading = () => onLoadingChange?.(false);
-
-      const handleDidFinishLoad = async () => {
-        if (isLoadingRef.current) return;
-        isLoadingRef.current = true;
-
-        try {
-          const title = await webview.executeJavaScript('document.title');
-          onTitleChange?.(title || 'New Tab');
-
-          const faviconUrl = await webview.executeJavaScript(`
-            (function() {
-              const icon = document.querySelector('link[rel*="icon"]');
-              return icon ? icon.href : '';
-            })()
-          `);
-          onFaviconChange?.(faviconUrl || '');
-
-          onNavigationStateChange?.(webview.canGoBack(), webview.canGoForward());
-        } catch (error) {
-          console.error('Error updating webview state:', error);
-        } finally {
-          isLoadingRef.current = false;
-        }
-      };
-
-      const handleDidNavigate = () => {
-        handleDidFinishLoad();
-      };
-
-      const handlePageTitleUpdated = (event: any) => {
-        onTitleChange?.(event.title || 'New Tab');
-      };
-
-      const handlePageFaviconUpdated = (event: any) => {
-        if (event.favicons && event.favicons.length > 0) {
-          onFaviconChange?.(event.favicons[0]);
-        }
-      };
-
-      webview.addEventListener('did-start-loading', handleDidStartLoading);
-      webview.addEventListener('did-stop-loading', handleDidStopLoading);
-      webview.addEventListener('did-finish-load', handleDidFinishLoad);
-      webview.addEventListener('did-navigate', handleDidNavigate);
-      webview.addEventListener('page-title-updated', handlePageTitleUpdated);
-      webview.addEventListener('page-favicon-updated', handlePageFaviconUpdated);
-
-      return () => {
-        webview.removeEventListener('did-start-loading', handleDidStartLoading);
-        webview.removeEventListener('did-stop-loading', handleDidStopLoading);
-        webview.removeEventListener('did-finish-load', handleDidFinishLoad);
-        webview.removeEventListener('did-navigate', handleDidNavigate);
-        webview.removeEventListener('page-title-updated', handlePageTitleUpdated);
-        webview.removeEventListener('page-favicon-updated', handlePageFaviconUpdated);
-      };
-    }
-  }, [onTitleChange, onFaviconChange, onNavigationStateChange, onLoadingChange]);
-
-  return (
-    <webview
-      ref={webviewRef}
-      src={url}
-      className={`size-full ${url.includes('vs') && 'bg-[#161616]'}`}
-      webpreferences="contextIsolation=yes,nodeIntegration=no,sandbox=yes"
-      allowpopups={true}
-      partition="persist:webcontent"
-      httpreferrer="same-origin"
-    />
-  );
-}
-
-interface Tab {
-  id: string;
-  url: string;
-  title: string;
-  favicon: string;
-  canGoBack: boolean;
-  canGoForward: boolean;
-  isLoading: boolean;
-}
-
-export default function ChromeBrowser() {
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [tabs, setTabs] = useState<Tab[]>([
-    {
-      id: '1',
-      url: 'https://www.google.com',
-      title: 'New Tab',
-      favicon: '',
-      canGoBack: false,
-      canGoForward: false,
-      isLoading: false,
-    },
-  ]);
-  const [activeTabId, setActiveTabId] = useState('1');
-  const [addressBarValue, setAddressBarValue] = useState('https://www.google.com');
-  const [isAddressFocused, setIsAddressFocused] = useState(false);
-  const webviewRefs = useRef<{ [key: string]: Electron.WebviewTag }>({});
-  const controlsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setIsInitialized(true);
-    return () => setIsInitialized(false);
-  }, []);
-
-  useEffect(() => {
-    if (!isInitialized) return;
-
-    let isMoving = false;
-    const moveWindowControls = () => {
-      if (isMoving) return;
-      isMoving = true;
-
-      try {
-        const controlsPlaceholder = controlsRef.current;
-        const exportedControls = document.querySelector('.window-controls-export');
-
-        if (!controlsPlaceholder || !exportedControls) return;
-
-        if (controlsPlaceholder.children.length > 0) {
-          const firstControl = controlsPlaceholder.children[0] as HTMLElement;
-          if (firstControl.onclick) return;
-        }
-
-        controlsPlaceholder.innerHTML = '';
-
-        const controls = Array.from(exportedControls.children);
-        const fragment = document.createDocumentFragment();
-
-        controls.forEach((control) => {
-          const clonedControl = control.cloneNode(false) as HTMLElement;
-          const originalButton = control as HTMLElement;
-
-          ['class', 'title', 'aria-label'].forEach((attr) => {
-            if (originalButton.hasAttribute(attr)) {
-              clonedControl.setAttribute(attr, originalButton.getAttribute(attr)!);
-            }
-          });
-
-          clonedControl.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            originalButton.click();
-          };
-
-          fragment.appendChild(clonedControl);
-        });
-
-        controlsPlaceholder.appendChild(fragment);
-      } finally {
-        isMoving = false;
-      }
-    };
-
-    let timeoutId: ReturnType<typeof setTimeout>;
-    const debouncedMove = () => {
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(moveWindowControls, 100);
-    };
-
-    moveWindowControls();
-    const retryTimeout = setTimeout(moveWindowControls, 500);
-
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (
-          mutation.target.nodeName === 'BODY' ||
-          (mutation.target as Element).classList?.contains('window-controls-export')
-        ) {
-          debouncedMove();
-          break;
-        }
-      }
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: false,
-    });
-
-    return () => {
-      clearTimeout(timeoutId);
-      clearTimeout(retryTimeout);
-      observer.disconnect();
-
-      const controlsPlaceholder = controlsRef.current;
-      if (controlsPlaceholder) {
-        controlsPlaceholder.innerHTML = '';
-      }
-    };
-  }, [isInitialized]);
-
-  const activeTab = tabs.find((tab) => tab.id === activeTabId);
-
-  const addNewTab = () => {
-    const newId = Date.now().toString();
-    const newTab: Tab = {
-      id: newId,
-      url: 'https://www.google.com',
-      title: 'New Tab',
-      favicon: '',
-      canGoBack: false,
-      canGoForward: false,
-      isLoading: false,
-    };
-    setTabs((prev) => [...prev, newTab]);
-    setActiveTabId(newId);
-    setAddressBarValue('https://www.google.com');
-  };
-
-  const closeTab = (tabId: string) => {
-    const newTabs = tabs.filter((tab) => tab.id !== tabId);
-    if (newTabs.length === 0) {
-      addNewTab();
-      return;
-    }
-
-    setTabs(newTabs);
-    if (activeTabId === tabId) {
-      const activeIndex = tabs.findIndex((tab) => tab.id === tabId);
-      const newActiveIndex = activeIndex > 0 ? activeIndex - 1 : 0;
-      const newActiveTab = newTabs[newActiveIndex];
-      setActiveTabId(newActiveTab.id);
-      setAddressBarValue(newActiveTab.url);
-    }
-  };
-
-  const updateTab = (tabId: string, updates: Partial<Tab>) => {
-    setTabs((prev) => prev.map((tab) => (tab.id === tabId ? { ...tab, ...updates } : tab)));
-  };
-
-  const navigateToUrl = (url: string) => {
-    let finalUrl = url.trim();
-    const looksLikeUrl = /^([\w-]+\.)+[a-z]{2,}(\/.*)?$/i.test(finalUrl) || finalUrl.startsWith('http');
-
-    if (!looksLikeUrl) {
-      finalUrl = `https://www.google.com/search?q=${encodeURIComponent(finalUrl)}`;
-    } else if (!finalUrl.startsWith('http://') && !finalUrl.startsWith('https://')) {
-      finalUrl = 'https://' + finalUrl;
-    }
-
-    updateTab(activeTabId, { url: finalUrl });
-    setAddressBarValue(finalUrl);
-  };
-
-  const handleAddressBarSubmit = (e: React.KeyboardEvent | React.FormEvent) => {
-    e.preventDefault();
-    navigateToUrl(addressBarValue);
-    (e.target as HTMLElement).blur?.();
-  };
-
-  const goBack = () => {
-    const webview = webviewRefs.current[activeTabId];
-    if (webview && webview.canGoBack()) {
-      webview.goBack();
-    }
-  };
-
-  const goForward = () => {
-    const webview = webviewRefs.current[activeTabId];
-    if (webview && webview.canGoForward()) {
-      webview.goForward();
-    }
-  };
-
-  const reload = () => {
-    const webview = webviewRefs.current[activeTabId];
-    if (webview) {
-      webview.reload();
-    }
-  };
-
-  const goHome = () => {
-    navigateToUrl('https://www.google.com');
-  };
-
-  const switchTab = (tabId: string) => {
-    setActiveTabId(tabId);
-    const tab = tabs.find((t) => t.id === tabId);
-    if (tab) {
-      setAddressBarValue(tab.url);
-    }
-  };
-
-  const isSecure = activeTab?.url.startsWith('https://');
-
-  if (!isInitialized) {
-    return null;
+  function bookmarkPage() {
+    if (currentPage) toggleBookmark(currentPage, active.title);
   }
 
+  function closeLibrary() {
+    setLibrary(null);
+    libraryButton.current?.focus();
+  }
+
+  const register = useCallback((id: string, guest: GuestHandle | null) => {
+    if (guest) guests.current.set(id, guest);
+    else guests.current.delete(id);
+  }, []);
+
+  const selectTab = useCallback((id: string) => {
+    setAddressDraft(null);
+    setSearch('');
+    setFinding(false);
+    setFindText('');
+    dispatch({ type: 'select', id });
+  }, []);
+
+  const closeTab = useCallback((id: string) => {
+    dispatch({ type: 'close', id, replacement: createTab('tab-' + ++nextId.current) });
+    setAddressDraft(null);
+    setSearch('');
+  }, []);
+
+  function openTab(url = HOME_URL) {
+    dispatch({ type: 'open', tab: createTab('tab-' + ++nextId.current, url, embedded) });
+    setAddressDraft(null);
+    setSearch('');
+    setLibrary(null);
+    if (url === HOME_URL) address.current?.focus();
+  }
+
+  function closeFind() {
+    const guest = guests.current.get(active.id);
+    if (guest?.ready) guest.view.stopFindInPage('clearSelection');
+    setFinding(false);
+    setFindText('');
+  }
+
+  function navigate(url: string) {
+    if (url === HOME_URL ? isHome : !websiteUrl(url)) return;
+    dispatch({ type: 'navigate', id: active.id, url, embedded });
+    setAddressDraft(null);
+    setSearch('');
+    const guest = guests.current.get(active.id);
+    if (guest?.ready) {
+      void guest.view.loadURL(url).catch(() => {
+        // Main-frame failures and cancellation are handled by the guest's navigation events.
+      });
+    } else if (guest) {
+      guest.view.setAttribute('src', url);
+    }
+  }
+
+  function submit(event: FormEvent, input: string) {
+    event.preventDefault();
+    const url = resolveAddress(input, searchEngine);
+    if (!url) return;
+    navigate(url);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+
+  function history(direction: 'back' | 'forward') {
+    const guest = guests.current.get(active.id);
+    if (!guest?.ready) return;
+    if (direction === 'back' && guest.view.canGoBack()) guest.view.goBack();
+    if (direction === 'forward' && guest.view.canGoForward()) guest.view.goForward();
+  }
+
+  function reload() {
+    if (isHome || !embedded) return;
+    if (active.error) {
+      navigate(shownUrl);
+      return;
+    }
+    const guest = guests.current.get(active.id);
+    if (guest?.ready) guest.view.reload();
+  }
+
+  function tabKeyDown(event: KeyboardEvent<HTMLButtonElement>, id: string) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const index = state.tabs.findIndex(tab => tab.id === id);
+    let target: number;
+    if (event.key === 'ArrowLeft') target = (index + state.tabs.length - 1) % state.tabs.length;
+    else if (event.key === 'ArrowRight') target = (index + 1) % state.tabs.length;
+    else if (event.key === 'Home') target = 0;
+    else if (event.key === 'End') target = state.tabs.length - 1;
+    else if (event.key === 'Delete') {
+      event.preventDefault();
+      closeTab(id);
+      requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus());
+      return;
+    } else return;
+
+    event.preventDefault();
+    selectTab(state.tabs[target].id);
+    strip.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[target]?.focus();
+  }
+
+  function runCommand(command: MenuAction) {
+    if (command !== 'zoomIn' && command !== 'zoomOut' && command !== 'zoomReset') setLibrary(null);
+    switch (command) {
+      case 'new': openTab(); break;
+      case 'window': openApp('chrome'); break;
+      case 'privateWindow': {
+        const id = crypto.randomUUID?.().replaceAll('-', '') ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+        windowManager.openWindow({ ...allApps.chrome, name: 'Private Browser', component: <ChromeBrowser privatePartition={'stiya-private-' + id} /> });
+        break;
+      }
+      case 'exit': windowChrome?.close(); break;
+      case 'fullscreen': {
+        if (!root.current) break;
+        const operation = document.fullscreenElement === root.current ? document.exitFullscreen() : root.current.requestFullscreen();
+        void operation.catch(() => setNotice('Could not change full screen mode.'));
+        break;
+      }
+      case 'profile': openApp('settings'); break;
+      case 'assistant': openAssistant(); break;
+      case 'downloads':
+      case 'groups':
+      case 'settings':
+      case 'help': setLibrary(command); break;
+      case 'find': if (pageReady) { setFinding(true); requestAnimationFrame(() => findInput.current?.focus()); } break;
+      case 'translate': {
+        const url = savedAddress(active.url);
+        if (url && !privateMode) {
+          const language = navigator.language.split('-')[0];
+          openTab('https://translate.google.com/translate?sl=auto&tl=' + encodeURIComponent(language) + '&u=' + encodeURIComponent(url));
+        }
+        break;
+      }
+      case 'share': {
+        const url = savedAddress(active.url);
+        if (url) void navigator.clipboard.writeText(url).then(() => setNotice('Page link copied.')).catch(() => setNotice('Could not copy the page link.'));
+        break;
+      }
+      case 'print': {
+        const guest = guests.current.get(active.id);
+        if (pageReady && guest?.ready) void guest.view.print().catch(() => setNotice('Could not print this page.'));
+        break;
+      }
+      case 'savePdf': {
+        const guest = guests.current.get(active.id);
+        if (pageReady && guest?.ready) void window.stiyaBrowser?.savePagePdf?.(guest.view.getWebContentsId())
+          .then(saved => { if (saved) setNotice('PDF saved.'); }).catch(() => setNotice('Could not save the PDF.'));
+        break;
+      }
+      case 'zoomIn':
+      case 'zoomOut':
+      case 'zoomReset': {
+        const guest = guests.current.get(active.id);
+        if (!pageReady || !guest?.ready) break;
+        const current = guest.view.getZoomFactor();
+        const zoom = command === 'zoomReset' ? 1 : Math.max(.5, Math.min(2, Math.round((current + (command === 'zoomIn' ? .1 : -.1)) * 10) / 10));
+        guest.view.setZoomFactor(zoom);
+        dispatch({ type: 'update', id: active.id, changes: { zoom } });
+        break;
+      }
+      case 'bookmark': bookmarkPage(); break;
+      case 'bookmarks':
+      case 'history':
+      case 'siteData': if (!privateMode || command !== 'siteData') setLibrary(command); break;
+      case 'close':
+        closeTab(active.id);
+        requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus());
+        break;
+      case 'reopen':
+        if (!state.closedUrls.length) break;
+        setAddressDraft(null);
+        setSearch('');
+        dispatch({ type: 'reopen', id: 'tab-' + ++nextId.current, embedded });
+        break;
+      case 'address':
+        address.current?.focus();
+        address.current?.select();
+        break;
+      case 'reload': reload(); break;
+      case 'back':
+      case 'forward': history(command); break;
+      case 'next':
+      case 'previous': {
+        const index = state.tabs.indexOf(active);
+        const step = command === 'next' ? 1 : -1;
+        selectTab(state.tabs[(index + step + state.tabs.length) % state.tabs.length].id);
+        requestAnimationFrame(() => strip.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus());
+        break;
+      }
+    }
+  }
+
+  const onGuestAction = useEffectEvent((guestId: number, action: { command: BrowserCommand } | { url: string }) => {
+    const guest = guests.current.get(active.id);
+    if (!guest?.ready || guest.view.getWebContentsId() !== guestId) return;
+    if ('command' in action) runCommand(action.command);
+    else {
+      const url = websiteUrl(action.url);
+      if (url) openTab(url.href);
+    }
+  });
+
+  useEffect(() => window.stiyaBrowser?.onGuestAction(onGuestAction), []);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismissOutside = (event: PointerEvent) => {
+      const path = event.composedPath();
+      if ((menu.current && path.includes(menu.current)) ||
+          (libraryButton.current && path.includes(libraryButton.current))) return;
+      setLibrary(view => view === 'menu' ? null : view);
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    return () => document.removeEventListener('pointerdown', dismissOutside, true);
+  }, [menuOpen]);
+  useEffect(() => {
+    if (!privatePartition) return;
+    window.clearTimeout(privateCleanup.current);
+    return () => {
+      privateCleanup.current = window.setTimeout(() => {
+        void window.stiyaBrowser?.disposePrivate?.(privatePartition).catch(() => {});
+      }, 0);
+    };
+  }, [privatePartition]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active.id, state.tabs.length]);
+
   return (
-    <div className="flex flex-col size-full bg-white">
-      {/* Tab Bar */}
-      <div className="flex items-center bg-gray-100 px-2">
-        <div className="flex flex-1 pt-2 overflow-x-auto scrollbar-hide">
-          {tabs.map((tab) => {
-            const isActive = tab.id === activeTabId;
-            return (
-              <div
-                key={tab.id}
-                className={`group relative flex items-center min-w-0 max-w-64 px-3.5 py-2 cursor-pointer transition-colors ${
-                  isActive
-                    ? 'bg-white rounded-t-xl'
-                    : 'rounded-xl hover:bg-gray-200/70 mx-0.5 mb-2'
-                }`}
-                onClick={() => switchTab(tab.id)}
-              >
-                <div className="flex items-center min-w-0 flex-1 gap-2">
-                  {tab.isLoading ? (
-                    <div className="size-3.5 flex-shrink-0 rounded-full border-2 border-gray-300 border-t-blue-500 animate-spin" />
-                  ) : tab.favicon ? (
-                    <img
-                      src={tab.favicon}
-                      alt=""
-                      className="w-3.5 h-3.5 flex-shrink-0"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  ) : (
-                    <GlobeIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                  )}
-                  <span className="text-[13px] text-gray-700 truncate">{tab.title || 'New Tab'}</span>
-                </div>
-                {tabs.length > 1 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      closeTab(tab.id);
-                    }}
-                    className={`ml-1.5 flex-shrink-0 rounded-full p-0.5 hover:bg-gray-200 transition-opacity ${
-                      isActive ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <XIcon className="w-3.5 h-3.5 text-gray-700" />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-          <button
-            onClick={addNewTab}
-            className="p-2 mx-1 mb-2 hover:bg-gray-200/70 transition-colors rounded-full flex-shrink-0"
-            title="New Tab"
-          >
-            <PlusIcon className="w-4 h-4 text-gray-700" />
-          </button>
+    <section
+      ref={root}
+      className="stiya-browser"
+      data-private={privateMode}
+      aria-label="Stiya Browser"
+      onKeyDown={event => {
+        if (event.key === 'Escape' && (library || finding)) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (library) closeLibrary();
+          else closeFind();
+          return;
+        }
+        const command = shortcutCommand(event);
+        if (!command) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) runCommand(command);
+      }}
+    >
+      <div className="stiya-browser__tab-row">
+        <div className="stiya-browser__brand" title={privateMode ? "Private browsing" : "Stiya Browser"}
+          onPointerDown={windowChrome?.titlePointerDown} onDoubleClick={windowChrome?.toggleMaximize}>
+          {privateMode ? <ShieldCheckIcon size={20} aria-label="Private browsing" /> : <img src={stiyaMark} alt="Stiya Browser" />}
         </div>
-        <div ref={controlsRef} className="flex items-center gap-1.5 ms-auto mb-2"></div>
+        <div ref={strip} role="tablist" aria-label="Browser tabs" className="stiya-browser__tab-strip">
+          {state.tabs.map(tab => (
+            <ChromeTab
+              key={tab.id}
+              tab={tab}
+              active={tab.id === active.id}
+              panelId={prefix + '-' + tab.id}
+              onSelect={selectTab}
+              onClose={closeTab}
+              onKeyDown={tabKeyDown}
+            />
+          ))}
+        </div>
+        <button className="stiya-browser__new" type="button" title="New tab (Ctrl+T)" aria-label="New tab" onClick={() => openTab()}>
+          <PlusIcon size={18} aria-hidden />
+        </button>
+        <div className="stiya-browser__drag" onPointerDown={windowChrome?.titlePointerDown} onDoubleClick={windowChrome?.toggleMaximize} />
+        <div className="stiya-browser__window-controls">{windowChrome?.controls}</div>
       </div>
 
-      {/* Navigation Bar */}
-      <div className="relative flex items-center px-3 py-2 bg-white border-b border-gray-200 gap-1">
-        <button
-          onClick={goBack}
-          disabled={!activeTab?.canGoBack}
-          className={`p-2 rounded-full transition-colors ${
-            activeTab?.canGoBack ? 'hover:bg-gray-100 text-gray-700' : 'text-gray-300 cursor-not-allowed'
-          }`}
-          title="Back"
-        >
-          <ArrowLeftIcon className="w-[18px] h-[18px]" />
-        </button>
-        <button
-          onClick={goForward}
-          disabled={!activeTab?.canGoForward}
-          className={`p-2 rounded-full transition-colors ${
-            activeTab?.canGoForward ? 'hover:bg-gray-100 text-gray-700' : 'text-gray-300 cursor-not-allowed'
-          }`}
-          title="Forward"
-        >
-          <ArrowRightIcon className="w-[18px] h-[18px]" />
-        </button>
-        <button
-          onClick={reload}
-          className="p-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors"
-          title="Reload"
-        >
-          <ArrowClockwiseIcon className={`w-[18px] h-[18px] ${activeTab?.isLoading ? 'animate-spin' : ''}`} />
-        </button>
-        <button
-          onClick={goHome}
-          className="p-2 rounded-full hover:bg-gray-100 text-gray-700 transition-colors mr-2"
-          title="Home"
-        >
-          <HouseIcon className="w-[18px] h-[18px]" />
-        </button>
-
-        {/* Address Bar */}
-        <div
-          className={`flex-1 flex gap-2.5 items-center w-full text-gray-500 px-3 py-2 rounded-full border transition-all ${
-            isAddressFocused
-              ? 'border-blue-400 ring-2 ring-blue-100 bg-white'
-              : 'border-transparent bg-gray-100 hover:bg-gray-200/70'
-          }`}
-        >
-          {isSecure ? (
-            <LockSimpleIcon className="w-3.5 h-3.5 text-gray-500 flex-shrink-0" weight="fill" />
+      <div className="stiya-browser__toolbar">
+        <div className="stiya-browser__nav">
+          <button type="button" title="Back (Alt+Left)" aria-label="Back" disabled={!active.canGoBack} onClick={() => history('back')}><ArrowLeftIcon size={17} aria-hidden /></button>
+          <button type="button" title="Forward (Alt+Right)" aria-label="Forward" disabled={!active.canGoForward} onClick={() => history('forward')}><ArrowRightIcon size={17} aria-hidden /></button>
+          {active.loading ? (
+            <button type="button" title="Stop loading" aria-label="Stop loading" onClick={() => {
+              const guest = guests.current.get(active.id);
+              if (guest?.ready) guest.view.stop();
+            }}><XIcon size={17} aria-hidden /></button>
           ) : (
-            <ShieldCheckIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+            <button type="button" title="Reload (Ctrl+R)" aria-label="Reload" disabled={isHome || !embedded} onClick={reload}><ArrowClockwiseIcon size={17} aria-hidden /></button>
           )}
+          <button type="button" title="Home" aria-label="Home" onClick={() => navigate(HOME_URL)}><HouseIcon size={17} aria-hidden /></button>
+        </div>
+        <form className="stiya-browser__address" onSubmit={event => submit(event, addressValue)}>
+          <span className="stiya-browser__site" title={site?.protocol === 'http:' ? 'Connection uses HTTP' : site ? 'Address uses HTTPS' : 'Search or enter an address'}>
+            {site ? <GlobeIcon size={16} aria-hidden /> : <MagnifyingGlassIcon size={16} aria-hidden />}
+          </span>
           <input
-            type="text"
-            value={addressBarValue}
-            onChange={(e) => setAddressBarValue(e.target.value)}
-            onFocus={(e) => {
-              setIsAddressFocused(true);
-              e.target.select();
-            }}
-            onBlur={() => setIsAddressFocused(false)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                handleAddressBarSubmit(e);
+            ref={address}
+            aria-label="Search or enter an address"
+            placeholder="Search or enter an address"
+            autoComplete="off"
+            spellCheck={false}
+            value={addressValue}
+            onFocus={event => event.currentTarget.select()}
+            onBlur={() => setAddressDraft(null)}
+            onChange={event => setAddressDraft(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                setAddressDraft(null);
+                event.currentTarget.blur();
               }
             }}
-            className="outline-none w-full text-sm bg-transparent text-gray-800"
-            placeholder="Search Google or type a URL"
           />
-        </div>
-
-        <img
-          src={DEFAULT_USER}
-          width={30}
-          height={30}
-          className="size-8 rounded-full border border-gray-200 ms-3 flex-shrink-0"
-          alt="User Profile Image"
-        />
+          {currentPage && <button
+            className="stiya-browser__bookmark"
+            type="button"
+            aria-label={bookmarked ? 'Remove bookmark' : 'Bookmark this page'}
+            aria-pressed={bookmarked}
+            title={bookmarked ? 'Remove bookmark' : 'Bookmark this page (Ctrl+D)'}
+            onClick={bookmarkPage}
+          ><StarIcon size={17} weight={bookmarked ? 'fill' : 'regular'} aria-hidden /></button>}
+        </form>
+        <button
+          ref={libraryButton}
+          className="stiya-browser__library-trigger"
+          type="button"
+          title="Stiya Browser menu"
+          aria-label="Browser menu"
+          aria-expanded={menuOpen}
+          onClick={() => library === 'menu' ? closeLibrary() : setLibrary('menu')}
+        ><DotsThreeVerticalIcon size={20} weight="bold" aria-hidden /></button>
       </div>
 
-      {/* Loading progress bar */}
-      {activeTab?.isLoading && (
-        <div className="h-0.5 bg-blue-100 relative overflow-hidden">
-          <div className="absolute inset-y-0 left-0 w-1/3 bg-blue-500 animate-[loading-bar_1.2s_ease-in-out_infinite]" />
-        </div>
-      )}
-
-      {/* Web Content */}
-      <div className="flex-1 relative bg-white">
-        {tabs.map((tab) => (
-          <div key={tab.id} className={`absolute inset-0 ${tab.id === activeTabId ? 'block' : 'hidden'}`}>
-            <WebViewApps
-              url={tab.url}
-              onTitleChange={(title) => updateTab(tab.id, { title })}
-              onFaviconChange={(favicon) => updateTab(tab.id, { favicon })}
-              onNavigationStateChange={(canGoBack, canGoForward) => updateTab(tab.id, { canGoBack, canGoForward })}
-              onLoadingChange={(isLoading) => updateTab(tab.id, { isLoading })}
-            />
-          </div>
-        ))}
+      <div className="stiya-browser__pages">
+        {active.loading && <div className="stiya-browser__progress" role="progressbar" aria-label="Loading page" />}
+        {state.tabs.map(tab => {
+          const id = prefix + '-' + tab.id;
+          return (
+            <div className="stiya-browser__panel" key={tab.id} id={id} role="tabpanel" aria-labelledby={id + '-label'} hidden={tab.id !== active.id} aria-busy={tab.loading}>
+              {tab.initialUrl && <BrowserGuest key={tab.guestVersion} id={tab.id} partition={partition} recordHistory={!privateMode} initialUrl={tab.initialUrl} dispatch={dispatch} register={register} />}
+              {tab.id === active.id && (isHome || active.error || !embedded) && (
+                <div className="stiya-browser__internal">
+                  {active.error ? (
+                    <div className="stiya-browser__message" role="status">
+                      <WarningCircleIcon size={32} aria-hidden />
+                      <h2>This page couldn’t load</h2>
+                      <p>{displayHost(shownUrl) || 'The page'} · {active.error}</p>
+                      <button type="button" onClick={() => navigate(shownUrl)}><ArrowClockwiseIcon size={16} aria-hidden /> Try again</button>
+                    </div>
+                  ) : isHome ? (
+                    <div className="stiya-browser__home">
+                      <div className="stiya-browser__mark">{privateMode ? <ShieldCheckIcon size={35} aria-hidden /> : <img src={stiyaMark} alt="" />}</div>
+                      <h2>{privateMode ? 'Private browsing' : 'Stiya Browser'}</h2>
+                      {privateMode && <p className="stiya-browser__private-copy">This window uses a separate session. Its visits won’t appear in your Stiya history.</p>}
+                      <form className="stiya-browser__search" onSubmit={event => submit(event, search)}>
+                        <MagnifyingGlassIcon size={20} aria-hidden />
+                        <input aria-label="Search the web" placeholder="Search the web" value={search} spellCheck={false} onChange={event => setSearch(event.target.value)} />
+                        <button type="submit" aria-label="Search" disabled={!search.trim()}><ArrowRightIcon size={17} aria-hidden /></button>
+                      </form>
+                      <div className="stiya-browser__shortcuts" aria-label="Quick links">
+                        {shortcuts.map(shortcut => (
+                          <button type="button" key={shortcut.url} onClick={() => navigate(shortcut.url)}>
+                            <span className="stiya-browser__shortcut-icon" aria-hidden>
+                              <img src={shortcut.icon} alt="" onError={event => { event.currentTarget.hidden = true; }} />
+                              <GlobeIcon size={21} />
+                            </span>
+                            {shortcut.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="stiya-browser__message">
+                      <ArrowSquareOutIcon size={32} aria-hidden />
+                      <h2>Open {displayHost(shownUrl)}</h2>
+                      <p>Pages open inside Stiya Browser in the desktop app.</p>
+                      {!privateMode && <a href={shownUrl} target="_blank" rel="noreferrer" onClick={() => useBrowserLibrary.getState().recordVisit(shownUrl, active.title)}>Open in your browser <ArrowSquareOutIcon size={16} aria-hidden /></a>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {(library === 'bookmarks' || library === 'history' || library === 'siteData') && <BrowserLibrary
+          view={library}
+          origin={websiteUrl(active.url)?.origin ?? null}
+          onSelect={setLibrary}
+          onClose={closeLibrary}
+          onOpen={page => { closeLibrary(); navigate(page.url); }}
+          privateMode={privateMode}
+        />}
+        {menuOpen && active.initialUrl && <div className="stiya-browser__menu-hit-area" aria-hidden />}
+        {menuOpen && <BrowserMenu menuRef={menu} onAction={runCommand} onClose={closeLibrary} privateMode={privateMode} profile={profile}
+          canUsePage={pageReady} canShare={Boolean(currentPage)} canSavePdf={pageReady && Boolean(window.stiyaBrowser?.savePagePdf)} zoom={active.zoom} />}
+        {(library === 'downloads' || library === 'groups' || library === 'settings' || library === 'help') && <BrowserTools
+          key={library + active.id} panel={library} partition={partition} group={active.group} groups={Array.from(groups, ([name, count]) => ({ name, count }))}
+          onGroup={name => dispatch({ type: 'group', id: active.id, name })} onClose={closeLibrary} />}
+        {finding && pageReady && <form className="stiya-browser__find" onSubmit={event => {
+          event.preventDefault();
+          const guest = guests.current.get(active.id);
+          if (findText && guest?.ready) guest.view.findInPage(findText, { findNext: false, forward: true });
+        }}>
+          <input ref={findInput} aria-label="Find in page" placeholder="Find in page" value={findText} onChange={event => {
+            const text = event.target.value;
+            setFindText(text);
+            const guest = guests.current.get(active.id);
+            if (!guest?.ready) return;
+            if (text) guest.view.findInPage(text, { findNext: true });
+            else guest.view.stopFindInPage('clearSelection');
+          }} />
+          <button type="button" className="stiya-browser__library-icon" aria-label="Previous match" onClick={() => {
+            const guest = guests.current.get(active.id);
+            if (findText && guest?.ready) guest.view.findInPage(findText, { findNext: false, forward: false });
+          }}><ArrowLeftIcon size={16} /></button>
+          <button type="submit" className="stiya-browser__library-icon" aria-label="Next match"><ArrowRightIcon size={16} /></button>
+          <button type="button" className="stiya-browser__library-icon" aria-label="Close find" onClick={closeFind}><XIcon size={16} /></button>
+        </form>}
+        {notice && <p className="stiya-browser__notice" role="status">{notice}</p>}
       </div>
-
-      <style>{`
-        @keyframes loading-bar {
-          0% { left: -33%; }
-          100% { left: 100%; }
-        }
-      `}</style>
-    </div>
+    </section>
   );
 }

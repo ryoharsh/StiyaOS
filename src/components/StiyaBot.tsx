@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import DEFAULT_PROFILE from "../assets/dev_icon.png";
+import DEFAULT_PROFILE from "../assets/dev_icon.jpg";
 import { AnimatedEmojis } from "../types";
 import { useChatStore, type ChatMessage } from "../store/useChatStore";
 import { allApps } from "../apps/appRegistry.tsx";
@@ -310,8 +310,10 @@ export default function StiyaBot({ onClose, visible, onOpenApp }: StiyaBotProps)
 
     return (
         <div
-            className={`absolute left-5 bottom-20 p-3 h-[80vh] max-h-[700px] w-120 bg-white border border-white/50 rounded-3xl shadow-2xl flex flex-col overflow-hidden z-40000 transition-all duration-300 ${
-                visible ? "win11-open opacity-100" : "win11-close opacity-0 pointer-events-none translate-y-10"
+            data-stiya-panel="bot"
+            inert={!visible}
+            className={`absolute left-3 sm:left-5 bottom-20 p-3 h-[80vh] max-h-[700px] w-[min(30rem,94vw)] bg-white border border-white/50 rounded-3xl shadow-2xl flex flex-col overflow-hidden z-40000 transition-all duration-300 ${
+                visible ? "win11-open opacity-100 pointer-events-auto" : "win11-close opacity-0 pointer-events-none translate-y-10"
             }`}
         >
             {/* Header Area */}

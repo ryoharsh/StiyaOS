@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import APPS from "../assets/appIcons/AppStore.png";
 import BROWSER from "../assets/appIcons/browser.png";
 import CALCULATOR from "../assets/appIcons/calculator.png";
@@ -30,11 +31,10 @@ import VIDEO from "../assets/appIcons/VideoPlayer.png";
 import VSCODE from "../assets/appIcons/vscode.png";
 import WHATSAPP from "../assets/appIcons/whatsapp.png";
 import YOUTUBE from "../assets/appIcons/youtube.png";
-import PROFILE from "../assets/dev_icon.png";
+import PROFILE from "../assets/dev_icon.jpg";
 import FileExplorer from "./fileManager/fileExplorer.tsx";
 import AboutDev from "./aboutDev/developer.tsx";
 import ChromeBrowser from "./chrome/chrome.tsx";
-import TerminalBox from "./terminal/terminal.tsx";
 import Settings from "./settings/settings.tsx";
 import AppStore from "./appstore/appstore.tsx";
 import WebViewApps from "./webView/webViewApps.tsx";
@@ -48,6 +48,8 @@ import VideoPlayer from "./videoPlayer/videoPlayer.tsx";
 import MusicPlayerApp from "./musicPlayer/musicPlayer.tsx";
 import GamesHubApp from "./gamesHub/gameHub.tsx";
 
+const TerminalBox = lazy(() => import("./terminal/terminal.tsx"));
+
 export const appRegistry = {
     // --- Core System Apps ---
     explorer: {
@@ -55,7 +57,8 @@ export const appRegistry = {
         name: "File Explorer",
         defaultSize: { width: 1600, height: 850 },
         icon: EXPLORER,
-        component: <FileExplorer />
+        component: <FileExplorer />,
+        windowOptions: { minWidth: 580, minHeight: 460 },
     },
     developer: {
         id: "developer",
@@ -70,6 +73,7 @@ export const appRegistry = {
         defaultSize: { width: 1200, height: 700 },
         icon: BROWSER,
         component: <ChromeBrowser />,
+        windowOptions: { hideTitleBar: true, customControls: true },
     },
     terminal: {
         id: "terminal",
@@ -83,7 +87,8 @@ export const appRegistry = {
         name: "Settings",
         defaultSize: { width: 1000, height: 700 },
         icon: SETTINGS,
-        component: <Settings />
+        component: <Settings />,
+        windowOptions: { minWidth: 380, minHeight: 430 },
     },
     appstore: {
         id: "appstore",
@@ -111,7 +116,7 @@ export const appRegistry = {
     calculator: {
         id: "calculator",
         name: "Calculator",
-        defaultSize: { width: 400, height: 720 },
+        defaultSize: { width: 366, height: 600 },
         icon: CALCULATOR,
         component: <Calculator />
     },
@@ -125,7 +130,7 @@ export const appRegistry = {
     clock: {
         id: "clock",
         name: "Clock",
-        defaultSize: { width: 400, height: 400 },
+        defaultSize: { width: 940, height: 650 },
         icon: CLOCK,
         component: <ClockApp />
     },

@@ -1,4 +1,4 @@
-import type { WifiNetwork, NetworkStatus, ConnectionResult } from './types/network';
+import type { WifiNetwork, NetworkStatus, ConnectionResult } from './types';
 
 const wifiListContainer = document.getElementById('wifi-list') as HTMLUListElement;
 const ethernetStatusEl = document.getElementById('ethernet-status') as HTMLSpanElement;

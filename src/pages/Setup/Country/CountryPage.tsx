@@ -4,7 +4,7 @@ import type { Country } from "../../../types";
 import SetupLayoutPage from "../SetupLayout";
 import { COUNTRIES, country_des, country_title, next_btn } from "../../../utils/constant";
 import { useSetupStore } from "../../../store/useSetupStore";
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import Loader from '../../../components/Loader';
 import SetupButton from '../../../components/SetupButton';

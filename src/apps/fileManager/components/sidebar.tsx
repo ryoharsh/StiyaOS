@@ -1,5 +1,5 @@
 import { CaretRightIcon, FolderIcon, HardDriveIcon, MagnifyingGlassIcon, UploadIcon } from "@phosphor-icons/react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useFileExplorerStore } from "../../../store/useFileStore";
 
 export const FolderIconWhite = ({ upper = "#fff", lower = "#333", size = "23" }) => {
@@ -10,24 +10,24 @@ export const FolderIconWhite = ({ upper = "#fff", lower = "#333", size = "23" })
     );
 }
 
-export const LeftSidebar = () => {
-    const { goToRoot, uploadFile, currentFolderId } = useFileExplorerStore();
-    const [search, setSearch] = useState("");
+export const LeftSidebar = ({ search, setSearch }: { search: string; setSearch: (value: string) => void }) => {
+    const { goToRoot, uploadFile, uploading, loading } = useFileExplorerStore();
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) await uploadFile(file);
-        e.target.value = "";
+        e.currentTarget.value = "";
+        if (file) { setSearch(""); await uploadFile(file); }
     };
 
     return (
-        <div className="bg-white w-full sm:w-[260px] md:w-[320px] lg:w-[16vw] h-full shadow-gray-300 shadow-2xl rounded-4xl p-4 sm:p-6 overflow-y-scroll hidesb">
+        <div className="sti-explorer-left bg-white shadow-gray-300 shadow-2xl rounded-4xl p-4 sm:p-6 overflow-y-scroll hidesb">
             <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
 
             <div className="w-full flex items-center gap-5">
                 <button
-                    onClick={() => goToRoot()}
+                    onClick={() => { setSearch(""); void goToRoot(); }}
+                    aria-label="File Explorer home"
                     className="bg-orange-500 rounded-full p-3.5 text-white size-fit"
                 >
                     <FolderIcon size={20} />
@@ -35,6 +35,8 @@ export const LeftSidebar = () => {
                 <h1 className="text-lg font-semibold text-gray-900 w-full truncate hidden sm:block">Files</h1>
                 <button
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading || loading}
+                    aria-label="Upload file"
                     className="bg-gray-200 rounded-full p-3.5 text-gray-900 size-fit hover:bg-gray-300"
                 >
                     <UploadIcon size={20} />
@@ -48,6 +50,7 @@ export const LeftSidebar = () => {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search files or folders."
+                    aria-label="Search current folder"
                     className="py-1 outline-none w-full text-sm"
                 />
             </div>

@@ -1,0 +1,70 @@
+.store-header-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 clamp(10px, 2.6cqi, 24px) 10px;
+}
+.store-nav.stiya-media__nav { min-width: 0; padding: 0; }
+.store-nav.stiya-media__nav button { padding-inline: 10px; }
+.store-search { position: relative; flex: 0 1 290px; min-width: 105px; }
+.store-search input { width: 100%; min-height: 35px; padding-inline: 32px; }
+.store-search input::-webkit-search-cancel-button { display: none; }
+.store-search > svg { position: absolute; inset: 9px auto auto 9px; color: var(--media-muted); pointer-events: none; }
+.store-search button { position: absolute; inset: 3px 3px auto auto; min-width: 29px; min-height: 29px; }
+.store-workspace { flex: 1; background: var(--media-soft); padding: clamp(12px, 2.7cqi, 28px); }
+.store-content { display: grid; gap: clamp(18px, 2.9cqi, 30px); max-width: 1280px; margin-inline: auto; }
+.store-feature {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, .7fr);
+  min-height: 185px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--media-line);
+  border-radius: 15px;
+  background: linear-gradient(120deg, #fff, #f0f0ec);
+}
+.store-feature-copy { display: grid; align-content: center; justify-items: start; gap: 5px; padding: clamp(14px, 3cqi, 30px); }
+.store-feature-copy h2 { font-size: clamp(23px, 4.5cqi, 43px); font-weight: 700; letter-spacing: -.055em; line-height: 1.12; }
+.store-feature-copy p { color: var(--media-muted); font-size: 13px; }
+.store-feature-copy p:first-child { font-size: 12px; font-weight: 650; }
+.store-feature-copy button { margin-top: 8px; }
+.store-feature-art { display: grid; place-items: center; align-self: stretch; min-width: 0; position: relative; }
+.store-feature-art::before {
+  content: "";
+  position: absolute;
+  width: min(75%, 330px);
+  aspect-ratio: 1;
+  border: 1px solid #deded6;
+  border-radius: 28%;
+  box-shadow: 0 0 0 17px #deded64d, 0 0 0 34px #deded62e;
+  transform: rotate(-14deg);
+}
+.store-feature-art img { width: clamp(58px, 13cqi, 132px); aspect-ratio: 1; object-fit: contain; z-index: 1; filter: drop-shadow(0 11px 14px #0002); }
+.store-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.store-section-heading h2 { font-size: clamp(19px, 2.8cqi, 26px); font-weight: 680; letter-spacing: -.04em; }
+.store-section-heading span { color: var(--media-muted); font-size: 12px; white-space: nowrap; }
+.store-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 10px 14px; }
+.store-filters button { min-height: 29px; padding: 4px 9px; border-radius: 7px; font-size: 12px; }
+.store-filters button[aria-pressed="true"] { background: var(--media-action); color: var(--media-action-ink); border-color: var(--media-action); }
+.store-filters button[aria-pressed="true"]:hover { background: #454545; }
+.store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 224px), 1fr)); gap: 10px; align-items: stretch; }
+.store-card { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; padding: 12px; min-width: 0; }
+.store-card-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.store-card-header img { width: 43px; height: 43px; object-fit: contain; }
+.store-card h3 { font-size: 15px; font-weight: 670; line-height: 1.15; overflow-wrap: anywhere; }
+.store-card-header span, .store-card-footer span { color: var(--media-muted); font-size: 11px; }
+.store-card p { color: var(--media-muted); font-size: 13px; line-height: 1.4; }
+.store-bookmark.stiya-media__icon { align-self: start; min-width: 29px; min-height: 29px; padding: 4px; }
+.store-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.store-card-footer span { display: inline-flex; align-items: center; gap: 4px; }
+.store-card-footer button { min-height: 31px; font-size: 12px; padding: 4px 8px; }
+.store-empty { border: 1px dashed var(--media-line); border-radius: 10px; background: var(--media-surface); }
+@container stiya-media (max-width: 460px) {
+  .store-nav.stiya-media__nav button { padding-inline: 6px; }
+  .store-nav button svg { display: none; }
+  .store-header-controls { gap: 6px; }
+  .store-feature { min-height: 145px; grid-template-columns: minmax(0, 1fr) minmax(75px, .55fr); }
+  .store-feature-art img { width: clamp(48px, 16cqi, 72px); }
+}

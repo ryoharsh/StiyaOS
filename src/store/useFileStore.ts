@@ -25,7 +25,7 @@ interface FileExplorerState {
   uploading: boolean;
 
   // actions
-  fetchContents: (folderId?: string) => Promise<void>;
+  fetchContents: () => Promise<void>;
   openFolder: (folder: FolderItem) => Promise<void>;
   goToBreadcrumb: (index: number) => Promise<void>;
   goToRoot: () => Promise<void>;
@@ -42,141 +42,152 @@ interface FileExplorerState {
   deleteFile: (id: string) => Promise<void>;
 }
 
-export const useFileExplorerStore = create<FileExplorerState>((set, get) => ({
-  currentFolderId: "root",
-  breadcrumb: [{ id: "root", name: "Home" }],
+const rootBreadcrumb: BreadcrumbEntry[] = [{ id: "root", name: "Home" }];
 
-  folders: [],
-  files: [],
-  loading: false,
-  error: null,
+export const useFileExplorerStore = create<FileExplorerState>((set, get) => {
+  let latestRequest = 0;
+  let pendingBreadcrumb: BreadcrumbEntry[] | null = null;
 
-  selectedFile: null,
-
-  uploading: false,
-
-  fetchContents: async (folderId) => {
-    const id = folderId ?? get().currentFolderId;
+  async function loadContents(breadcrumb: BreadcrumbEntry[]) {
+    const requestId = ++latestRequest;
+    const id = breadcrumb[breadcrumb.length - 1].id;
+    pendingBreadcrumb = breadcrumb;
     set({ loading: true, error: null });
 
     const res = await folderService.getFolderContents(id);
+    if (requestId !== latestRequest) return;
+    pendingBreadcrumb = null;
 
-    if (!res.success) {
-      set({ loading: false, error: res.error });
+    if (!res.success || !res.data) {
+      set({ loading: false, error: res.success ? "Unable to load folder contents." : res.error });
       return;
     }
 
-    set({
-      folders: res.data!.folders,
-      files: res.data!.files,
+    const { folders, files } = res.data;
+    set(state => ({
+      breadcrumb,
+      folders,
+      files,
       currentFolderId: id,
+      selectedFile: id === state.currentFolderId
+        ? files.find(file => file._id === state.selectedFile?._id) ?? null
+        : null,
       loading: false,
-    });
-  },
-
-  openFolder: async (folder) => {
-    set((state) => ({
-      breadcrumb: [...state.breadcrumb, { id: folder._id, name: folder.name }],
-      selectedFile: null,
     }));
-    await get().fetchContents(folder._id);
-  },
+  }
 
-  goToBreadcrumb: async (index) => {
-    const target = get().breadcrumb[index];
-    if (!target) return;
+  return {
+    currentFolderId: "root",
+    breadcrumb: rootBreadcrumb,
 
-    set((state) => ({
-      breadcrumb: state.breadcrumb.slice(0, index + 1),
-      selectedFile: null,
-    }));
-    await get().fetchContents(target.id);
-  },
+    folders: [],
+    files: [],
+    loading: false,
+    error: null,
 
-  goToRoot: async () => {
-    set({ breadcrumb: [{ id: "root", name: "Home" }], selectedFile: null });
-    await get().fetchContents("root");
-  },
+    selectedFile: null,
 
-  selectFile: (file) => set({ selectedFile: file }),
+    uploading: false,
 
-  createFolder: async (name) => {
-    const { currentFolderId } = get();
-    const parent = currentFolderId === "root" ? null : currentFolderId;
-    const res = await folderService.createFolder({ name, parent });
+    fetchContents: () => loadContents(pendingBreadcrumb ?? get().breadcrumb),
 
-    if (!res.success) {
-      set({ error: res.error });
-      return;
-    }
-    await get().fetchContents();
-  },
-
-  renameFolder: async (id, name) => {
-    const res = await folderService.renameFolder({ id, name });
-    if (!res.success) {
-      set({ error: res.error });
-      return;
-    }
-    await get().fetchContents();
-  },
-
-  deleteFolder: async (id) => {
-    const res = await folderService.deleteFolder(id);
-    if (!res.success) {
-      set({ error: res.error });
-      return;
-    }
-    await get().fetchContents();
-  },
-
-  uploadFile: async (file) => {
-    const { currentFolderId } = get();
-    const folder = currentFolderId === "root" ? null : currentFolderId;
-
-    set({ uploading: true, error: null });
-    const res = await fileService.uploadFile({ file, folder });
-    set({ uploading: false });
-
-    if (!res.success) {
-      set({ error: res.error });
-      return;
-    }
-    await get().fetchContents();
-  },
-
-  downloadFile: async (id, filename) => {
-    const res = await fileService.downloadFile(id, filename);
-    if (!res.success) {
-      set({ error: res.error });
-    }
-  },
-
-  renameFile: async (id, name) => {
-    const res = await fileService.renameFile({ id, name });
-    if (!res.success) {
-      set({ error: res.error });
-      return;
-    }
-    await get().fetchContents();
-
-    // keep RightSidebar in sync if the renamed file is currently selected
-    const { selectedFile } = get();
-    if (selectedFile?._id === id) {
-      set({ selectedFile: { ...selectedFile, name } });
-    }
-  },
-
-  deleteFile: async (id) => {
-    const res = await fileService.deleteFile(id);
-    if (!res.success) {
-      set({ error: res.error });
-      return;
-    }
-    const { selectedFile } = get();
-    if (selectedFile?._id === id) {
+    openFolder: (folder) => {
       set({ selectedFile: null });
-    }
-    await get().fetchContents();
-  },
-}));
+      return loadContents([...get().breadcrumb, { id: folder._id, name: folder.name }]);
+    },
+
+    goToBreadcrumb: async (index) => {
+      const { breadcrumb } = get();
+      if (!breadcrumb[index]) return;
+      set({ selectedFile: null });
+      await loadContents(breadcrumb.slice(0, index + 1));
+    },
+
+    goToRoot: () => {
+      set({ selectedFile: null });
+      return loadContents(rootBreadcrumb);
+    },
+
+    selectFile: (file) => set({ selectedFile: file }),
+
+    createFolder: async (name) => {
+      const { currentFolderId } = get();
+      const parent = currentFolderId === "root" ? null : currentFolderId;
+      const res = await folderService.createFolder({ name, parent });
+
+      if (!res.success) {
+        set({ error: res.error });
+        return;
+      }
+      await get().fetchContents();
+    },
+
+    renameFolder: async (id, name) => {
+      const res = await folderService.renameFolder({ id, name });
+      if (!res.success) {
+        set({ error: res.error });
+        return;
+      }
+      await get().fetchContents();
+    },
+
+    deleteFolder: async (id) => {
+      const res = await folderService.deleteFolder(id);
+      if (!res.success) {
+        set({ error: res.error });
+        return;
+      }
+      await get().fetchContents();
+    },
+
+    uploadFile: async (file) => {
+      const { currentFolderId } = get();
+      const folder = currentFolderId === "root" ? null : currentFolderId;
+
+      set({ uploading: true, error: null });
+      const res = await fileService.uploadFile({ file, folder });
+      set({ uploading: false });
+
+      if (!res.success) {
+        set({ error: res.error });
+        return;
+      }
+      await get().fetchContents();
+    },
+
+    downloadFile: async (id, filename) => {
+      const res = await fileService.downloadFile(id, filename);
+      if (!res.success) {
+        set({ error: res.error });
+      }
+    },
+
+    renameFile: async (id, name) => {
+      const res = await fileService.renameFile({ id, name });
+      if (!res.success) {
+        set({ error: res.error });
+        return;
+      }
+      await get().fetchContents();
+
+      // keep RightSidebar in sync if the renamed file is currently selected
+      const { selectedFile } = get();
+      if (selectedFile?._id === id) {
+        set({ selectedFile: { ...selectedFile, name } });
+      }
+    },
+
+    deleteFile: async (id) => {
+      const res = await fileService.deleteFile(id);
+      if (!res.success) {
+        set({ error: res.error });
+        return;
+      }
+      const { selectedFile } = get();
+      if (selectedFile?._id === id) {
+        set({ selectedFile: null });
+      }
+      await get().fetchContents();
+    },
+  };
+});

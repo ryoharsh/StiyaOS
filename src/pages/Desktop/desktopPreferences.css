@@ -1,0 +1,40 @@
+.stiya-desktop { --stiya-accent: #e96948; }
+.stiya-desktop .desktop-icon[data-selected="true"] { box-shadow: inset 0 0 0 1px var(--stiya-accent); }
+.stiya-desktop[data-icon-size="small"] .desktop-icon > img { width: 42px; height: 42px; }
+.stiya-desktop[data-icon-size="large"] .desktop-icon > img { width: 64px; height: 64px; }
+.stiya-desktop .stiya-window-snap-preview { border-color: var(--stiya-accent); }
+.stiya-display-dimmer { position: absolute; z-index: 65000; inset: 0; pointer-events: none; background: #000; }
+.stiya-desktop .taskbar[data-translucent="false"] { background: #fff; backdrop-filter: none; }
+.stiya-desktop .stiya-taskbar-dock { max-width: calc(100% - 490px); overflow-x: auto; scrollbar-width: none; }
+.stiya-desktop .stiya-taskbar-dock > * { flex-shrink: 0; }
+.stiya-desktop .taskbar[data-alignment="left"] .stiya-taskbar-dock { position: static; translate: none; flex: 0 1 auto; margin-inline-end: auto; max-width: calc(100% - 250px); }
+.stiya-desktop .taskbar[data-alignment="left"] .stiya-taskbar-assistant { width: 40px; padding: 0; justify-content: center; flex: none; }
+.stiya-desktop .taskbar[data-alignment="left"] .stiya-taskbar-assistant span { display: none; }
+.stiya-taskbar-switch-label { display: block; padding: 9px; font-size: 12px; }
+.stiya-desktop .stiya-taskbar-dock button:focus-visible { outline: 2px solid var(--stiya-accent); outline-offset: -2px; }
+.stiya-desktop[data-theme="dark"] .taskbar,
+.stiya-desktop[data-theme="dark"] .stiya-shell-panel,
+.stiya-desktop[data-theme="dark"] .stiya-taskbar-previews { background: #202124ee; border-color: #444549; color: #f1f1f2; }
+.stiya-desktop[data-theme="dark"] .taskbar[data-translucent="false"] { background: #202124; }
+.stiya-desktop[data-theme="dark"] .window-app > .title-bar,
+.stiya-desktop[data-theme="dark"] .stiya-taskbar-card { background: #26272a; border-color: #444549; color: #ededee; }
+.stiya-desktop[data-theme="dark"] .stiya-taskbar-thumbnail { background: #36373a; border-color: #444549; }
+.stiya-desktop[data-theme="dark"] :is(.taskbar, .stiya-shell-panel, .title-bar) [class*="text-gray-"] { color: #e5e5e6; }
+.stiya-desktop[data-theme="dark"] :is(.taskbar, .stiya-shell-panel) :is([class~="bg-white"], [class*="bg-white/"], [class~="bg-gray-200"]) { background: #303135; border-color: #55565a; }
+.stiya-desktop[data-theme="dark"] :is(.taskbar, .stiya-shell-panel) button:hover { background-color: #414247; }
+.stiya-desktop[data-reduced-motion="true"] :is(.window-app, .stiya-shell-panel, .desktop-icon, .stiya-taskbar-dock button) {
+  animation-duration: .01ms !important; transition-duration: .01ms !important;
+}
+.stiya-desktop[data-reduced-motion="true"] .window-app.scale-95 { transform: none; }
+@media (max-width: 1000px) {
+  .stiya-desktop .stiya-taskbar-dock { max-width: calc(100% - 425px); }
+  .stiya-desktop .stiya-taskbar-assistant { width: 40px; padding: 0; justify-content: center; flex: none; }
+  .stiya-desktop .stiya-taskbar-assistant span { display: none; }
+}
+@media (max-width: 650px) {
+  .stiya-desktop .taskbar { padding-inline: 7px; }
+  .stiya-desktop .stiya-taskbar-dock { position: static; translate: none; flex: 0 1 auto; margin-inline-end: auto; min-width: 48px; max-width: calc(100% - 150px); padding-inline: 2px; }
+  .stiya-desktop .taskbar[data-alignment="left"] .stiya-taskbar-dock { max-width: calc(100% - 150px); }
+  .stiya-desktop .taskbar > div:last-child > button { padding-inline: 5px; margin-inline: 1px; }
+  .stiya-desktop .taskbar > div:last-child > button > span.opacity { display: none; }
+}

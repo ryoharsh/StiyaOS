@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ContextMenuPosition, PanelKey } from '../types';
  
 export function usePanelManager() {
@@ -14,14 +14,42 @@ export function usePanelManager() {
   }, []);
  
   const togglePanel = useCallback((key: PanelKey) => {
-    setActivePanel((prev: any) => (prev === key ? null : key));
+    setActivePanel(prev => (prev === key ? null : key));
   }, []);
  
-  const openContextMenu = useCallback((x: number, y: number) => {
-    setContextMenuPos({ x, y });
+  const openContextMenu = useCallback((x: number, y: number, appId?: string) => {
+    setContextMenuPos({ x, y, appId });
     setActivePanel('contextMenu');
   }, []);
  
+  useEffect(() => {
+    if (!activePanel) return;
+    const selectors = '[data-stiya-panel="' + activePanel + '"], [data-stiya-panel-trigger="' + activePanel + '"]';
+    let frame = 0;
+    function dismissOutside(event: Event) {
+      if (event.composedPath().some(node => node instanceof Element && node.matches(selectors))) return;
+      closeAll();
+    }
+    function closeForEmbeddedPage() {
+      if (document.activeElement?.matches('iframe, webview')) closeAll();
+    }
+    function onBlur() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(closeForEmbeddedPage);
+    }
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('click', dismissOutside, true);
+    document.addEventListener('focusin', closeForEmbeddedPage);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('click', dismissOutside, true);
+      document.removeEventListener('focusin', closeForEmbeddedPage);
+      window.removeEventListener('blur', onBlur);
+      cancelAnimationFrame(frame);
+    };
+  }, [activePanel, closeAll]);
+
   return {
     activePanel,
     contextMenuPos,

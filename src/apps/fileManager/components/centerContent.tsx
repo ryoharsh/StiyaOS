@@ -1,6 +1,7 @@
 import { DotsThreeIcon, GridFourIcon, ListIcon, PlusIcon, TrashIcon, CaretRightIcon } from "@phosphor-icons/react";
 import React, { useEffect, useRef, useState, useId } from "react";
 import { useFileExplorerStore } from "../../../store/useFileStore";
+import { getFileAppName, useOpenExplorerFile } from "../useOpenExplorerFile";
 import type { FolderItem } from "../../../services/folderService";
 import { fileService, type FileItem } from "../../../services/fileService";
 
@@ -39,10 +40,10 @@ export const FolderGradient: React.FC<{
             );
         }
 
-        const x1 = (g as any).x1 ?? "0%";
-        const y1 = (g as any).y1 ?? "0%";
-        const x2 = (g as any).x2 ?? "100%";
-        const y2 = (g as any).y2 ?? "100%";
+        const x1 = g.x1 ?? "0%";
+        const y1 = g.y1 ?? "0%";
+        const x2 = g.x2 ?? "100%";
+        const y2 = g.y2 ?? "100%";
 
         return (
             <linearGradient id={id} x1={x1} y1={y1} x2={x2} y2={y2}>
@@ -91,7 +92,7 @@ function formatBytes(bytes: number): string {
 }
 
 function isImage(mimeType: string): boolean {
-    return mimeType.startsWith("image/");
+    return Boolean(mimeType?.startsWith("image/"));
 }
 
 /**
@@ -104,38 +105,34 @@ const AuthenticatedThumbnail: React.FC<{ fileId: string }> = ({ fileId }) => {
 
     useEffect(() => {
         let objectUrl: string | null = null;
-        let cancelled = false;
-
-        const load = async () => {
-            const result = await fileService.fetchFileBlob(fileId);
-            if (cancelled || !result.success) return;
+        const controller = new AbortController();
+        void fileService.fetchFileBlob(fileId, controller.signal).then(result => {
+            if (controller.signal.aborted || !result.success) return;
             objectUrl = URL.createObjectURL(result.blob);
             setSrc(objectUrl);
-        };
-
-        load();
-
+        }).catch(() => { /* Leave the neutral thumbnail placeholder after a failed request. */ });
         return () => {
-            cancelled = true;
+            controller.abort();
             if (objectUrl) URL.revokeObjectURL(objectUrl);
         };
     }, [fileId]);
 
     if (!src) {
         return (
-            <div className="w-full h-40 sm:h-44 mb-2 rounded-3xl bg-gray-100 items-center justify-center flex text-gray-400 animate-pulse" />
+            <div className="w-full h-40 sm:h-44 mb-2 rounded-3xl bg-gray-100 items-center justify-center flex text-gray-400" />
         );
     }
 
     return (
         <img
             src={src}
+            alt=""
             className="w-full h-40 sm:h-44 mb-2 rounded-3xl bg-gray-100 items-center justify-center flex text-gray-400 object-cover"
         />
     );
 };
 
-export const CenterContent: React.FC = () => {
+export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { search: string; clearSearch: () => void; initialCreateFolder: boolean }) => {
     const {
         folders,
         files,
@@ -154,33 +151,58 @@ export const CenterContent: React.FC = () => {
         deleteFile,
     } = useFileExplorerStore();
 
-    const [creatingFolder, setCreatingFolder] = useState(false);
+    const { openFile, readError } = useOpenExplorerFile();
+    const [fileLayout, setFileLayout] = useState<"grid" | "list">("grid");
+    const [menuFileId, setMenuFileId] = useState<string | null>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const creating = useRef(false);
+    const [creatingFolder, setCreatingFolder] = useState(initialCreateFolder);
     const [newFolderName, setNewFolderName] = useState("");
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
-        fetchContents("root");
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        void fetchContents();
+    }, [fetchContents]);
+
+    useEffect(() => {
+        if (!menuFileId) return;
+        function closeOutside(event: PointerEvent) {
+            if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuFileId(null);
+        }
+        document.addEventListener("pointerdown", closeOutside);
+        return () => document.removeEventListener("pointerdown", closeOutside);
+    }, [menuFileId]);
+
+    const term = search.trim().toLowerCase();
+    const matchingFolders = folders.filter(folder => folder.name.toLowerCase().includes(term));
+    const matchingFiles = files.filter(file => file.name.toLowerCase().includes(term));
 
     const currentFolderName = breadcrumb[breadcrumb.length - 1]?.name ?? "Home";
 
     const handleCreateFolder = async () => {
+        if (creating.current) return;
         if (!newFolderName.trim()) {
             setCreatingFolder(false);
             return;
         }
-        await createFolder(newFolderName.trim());
-        setNewFolderName("");
-        setCreatingFolder(false);
+        creating.current = true;
+        try {
+            await createFolder(newFolderName.trim());
+            if (useFileExplorerStore.getState().error) return;
+            clearSearch();
+            setNewFolderName("");
+            setCreatingFolder(false);
+        } finally {
+            creating.current = false;
+        }
     };
 
     const handleUploadClick = () => fileInputRef.current?.click();
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) await uploadFile(file);
-        e.target.value = ""; // allow re-selecting same file
+        e.currentTarget.value = "";
+        if (file) { clearSearch(); await uploadFile(file); }
     };
 
     const handleDeleteFolder = async (e: React.MouseEvent, folder: FolderItem) => {
@@ -198,8 +220,8 @@ export const CenterContent: React.FC = () => {
     };
 
     return (
-        <div className="flex-1 h-full rounded-4xl relative min-w-0">
-            <div className="w-full h-full">
+        <div className="sti-explorer-center flex-1 h-full rounded-4xl relative min-w-0 min-h-0">
+            <div className="sti-explorer-content w-full h-full">
                 <input
                     ref={fileInputRef}
                     type="file"
@@ -207,7 +229,7 @@ export const CenterContent: React.FC = () => {
                     onChange={handleFileChange}
                 />
 
-                <div className="absolute left-4 sm:left-6 top-6 pointer-events-none px-6 sm:px-16 flex items-center w-full flex-col sm:flex-row sm:items-center">
+                <div className="sti-explorer-header absolute top-6 pointer-events-none flex items-center">
                     <FolderGradient
                         size={140}
                         upper={{
@@ -225,7 +247,7 @@ export const CenterContent: React.FC = () => {
                             ],
                         }}
                     />
-                    <div className="ms-0 sm:ms-10 w-full flex items-center justify-between pointer-events-auto">
+                    <div className="sti-explorer-heading min-w-0 flex-1 flex items-center justify-between gap-2 pointer-events-auto">
                         <div className="min-w-0">
                             {/* breadcrumb */}
                             <div className="flex items-center gap-1 text-xs text-gray-500 mb-1 overflow-x-auto whitespace-nowrap">
@@ -233,7 +255,7 @@ export const CenterContent: React.FC = () => {
                                     <React.Fragment key={crumb.id}>
                                         {i > 0 && <CaretRightIcon size={12} />}
                                         <button
-                                            onClick={() => goToBreadcrumb(i)}
+                                            onClick={() => { clearSearch(); setMenuFileId(null); void goToBreadcrumb(i); }}
                                             disabled={i === breadcrumb.length - 1}
                                             className={
                                                 i === breadcrumb.length - 1
@@ -252,9 +274,10 @@ export const CenterContent: React.FC = () => {
                             </p>
                         </div>
 
-                        <div className="flex gap-3 mt-3 sm:mt-0">
+                        <div className="flex shrink-0 gap-3">
                             <button
-                                disabled={!selectedFile}
+                                aria-label="Delete selected file"
+                                disabled={!selectedFile || loading}
                                 onClick={(e) => selectedFile && handleDeleteFile(e, selectedFile)}
                                 className="bg-white p-2.5 rounded-full items-center justify-center flex text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed"
                             >
@@ -262,7 +285,8 @@ export const CenterContent: React.FC = () => {
                             </button>
                             <button
                                 onClick={handleUploadClick}
-                                disabled={uploading}
+                                aria-label="Upload to current folder"
+                                disabled={uploading || loading}
                                 className="bg-white p-2.5 rounded-full items-center justify-center flex text-gray-700 disabled:opacity-50"
                             >
                                 <PlusIcon size={18} />
@@ -271,18 +295,19 @@ export const CenterContent: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="relative w-full h-full overflow-y-scroll hidesb">
-                    {error && (
-                        <div className="mt-36 sm:mt-32 bg-red-50 border border-red-200 text-red-600 text-sm rounded-2xl p-4">
-                            {error}
+                <div className="sti-explorer-scroll relative w-full h-full overflow-y-auto hidesb">
+                    {(error || readError) && (
+                        <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-2xl p-4 mb-2" role="alert">
+                            {error || readError}
                         </div>
                     )}
 
-                    <div className="bg-white/80 border border-gray-200 shadow-gray-300 shadow-2xl rounded-4xl p-6 sm:p-10 mt-36 sm:mt-32 backdrop-blur-sm min-w-0">
+                    <div className="bg-white/80 border border-gray-200 shadow-gray-300 shadow-2xl rounded-4xl sti-explorer-card backdrop-blur-sm min-w-0">
                         <div className="w-full flex justify-between items-center">
                             <h1 className="text-gray-900 font-semibold text-md">{folders.length} Folders</h1>
                             <button
                                 onClick={() => setCreatingFolder(true)}
+                                disabled={loading}
                                 className="hover:bg-gray-100 text-gray-500 space-x-2 p-2 flex items-center rounded-xl px-4"
                             >
                                 <PlusIcon size={20} />
@@ -290,7 +315,7 @@ export const CenterContent: React.FC = () => {
                             </button>
                         </div>
 
-                        <div className="w-full mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 justify-center">
+                        <div className="sti-explorer-tiles sti-explorer-folders w-full mt-8 grid gap-4">
                             {creatingFolder && (
                                 <div className="p-3 rounded-4xl max-w-[220px]">
                                     <FolderGradient size={140} upper={"oklch(87.2% 0.01 258.338)"} lower={"oklch(96.7% 0.003 264.542)"} />
@@ -298,7 +323,7 @@ export const CenterContent: React.FC = () => {
                                         autoFocus
                                         value={newFolderName}
                                         onChange={(e) => setNewFolderName(e.target.value)}
-                                        onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
+                                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void handleCreateFolder(); } }}
                                         onBlur={handleCreateFolder}
                                         placeholder="Folder name"
                                         className="w-full text-sm border border-gray-300 rounded-lg px-2 py-1 outline-none"
@@ -310,14 +335,25 @@ export const CenterContent: React.FC = () => {
                                 <p className="text-sm text-gray-400 col-span-full">Loading...</p>
                             )}
 
-                            {!loading && folders.length === 0 && !creatingFolder && (
-                                <p className="text-sm text-gray-400 col-span-full">No folders here yet.</p>
+                            {!loading && matchingFolders.length === 0 && !creatingFolder && (
+                                <p className="text-sm text-gray-400 col-span-full">{term ? "No matching folders." : "No folders here yet."}</p>
                             )}
 
-                            {folders.map((folder) => (
+                            {matchingFolders.map((folder) => (
                                 <div
                                     key={folder._id}
-                                    onClick={() => openFolder(folder)}
+                                    tabIndex={0}
+                                    role="group"
+                                    aria-label={folder.name}
+                                    onClick={() => { clearSearch(); setMenuFileId(null); void openFolder(folder); }}
+                                    onKeyDown={event => {
+                                        if (event.key === "Enter" && event.target === event.currentTarget) {
+                                            event.preventDefault();
+                                            clearSearch();
+                                            setMenuFileId(null);
+                                            void openFolder(folder);
+                                        }
+                                    }}
                                     className="hover:scale-96 duration-200 ease-in-out transition p-3 rounded-4xl max-w-[220px] cursor-pointer group"
                                 >
                                     <FolderGradient size={140} upper={"oklch(87.2% 0.01 258.338)"} lower={"oklch(96.7% 0.003 264.542)"} />
@@ -327,6 +363,7 @@ export const CenterContent: React.FC = () => {
                                             <p className="text-gray-500 text-xs">folder</p>
                                         </div>
                                         <button
+                                            aria-label={"Delete " + folder.name}
                                             onClick={(e) => handleDeleteFolder(e, folder)}
                                             className="opacity-0 group-hover:opacity-100 transition hover:text-red-500"
                                         >
@@ -338,33 +375,45 @@ export const CenterContent: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="bg-white/80 border border-gray-200 shadow-gray-300 shadow-2xl rounded-4xl p-6 sm:p-10 mt-2 backdrop-blur-sm">
+                    <div className="bg-white/80 border border-gray-200 shadow-gray-300 shadow-2xl rounded-4xl sti-explorer-card mt-2 backdrop-blur-sm">
                         <div className="w-full flex justify-between items-center">
                             <h1 className="text-gray-900 font-semibold text-md">All Files</h1>
                             <div className="flex gap-4">
-                                <div className="bg-orange-100 p-3 rounded-full items-center justify-center flex text-orange-500">
+                                <button type="button" aria-label="Grid view" aria-pressed={fileLayout === "grid"} onClick={() => setFileLayout("grid")} className="sti-explorer-view p-3 rounded-full items-center justify-center flex">
                                     <GridFourIcon size={20} />
-                                </div>
-                                <div className="bg-gray-100 p-3 rounded-full items-center justify-center flex text-gray-700">
+                                </button>
+                                <button type="button" aria-label="List view" aria-pressed={fileLayout === "list"} onClick={() => setFileLayout("list")} className="sti-explorer-view p-3 rounded-full items-center justify-center flex">
                                     <ListIcon size={20} />
-                                </div>
+                                </button>
                             </div>
                         </div>
 
-                        <div className="w-full mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 justify-center">
+                        <div className="sti-explorer-tiles sti-explorer-files w-full mt-8 grid gap-4" data-view={fileLayout}>
                             {loading && files.length === 0 && (
                                 <p className="text-sm text-gray-400 col-span-full">Loading...</p>
                             )}
 
-                            {!loading && files.length === 0 && (
-                                <p className="text-sm text-gray-400 col-span-full">No files here yet.</p>
+                            {!loading && matchingFiles.length === 0 && (
+                                <p className="text-sm text-gray-400 col-span-full">{term ? "No matching files." : "No files here yet."}</p>
                             )}
 
-                            {files.map((file) => (
+                            {matchingFiles.map((file) => (
                                 <div
                                     key={file._id}
+                                    tabIndex={0}
+                                    role="group"
+                                    aria-label={file.name}
                                     onClick={() => selectFile(file)}
-                                    className={`hover:scale-96 duration-200 ease-in-out transition p-3 rounded-4xl cursor-pointer group ${
+                                    onDoubleClick={() => { setMenuFileId(null); void openFile(file); }}
+                                    onKeyDown={event => {
+                                        if (event.key === "Enter" && event.target === event.currentTarget) {
+                                            event.preventDefault();
+                                            selectFile(file);
+                                            setMenuFileId(null);
+                                            void openFile(file);
+                                        }
+                                    }}
+                                    className={`hover:scale-96 duration-200 ease-in-out transition p-3 rounded-4xl cursor-pointer group sti-explorer-file ${
                                         selectedFile?._id === file._id ? "ring-2 ring-orange-400" : ""
                                     }`}
                                 >
@@ -372,7 +421,7 @@ export const CenterContent: React.FC = () => {
                                         <AuthenticatedThumbnail fileId={file._id} />
                                     ) : (
                                         <div className="w-full h-40 sm:h-44 mb-2 rounded-3xl bg-gray-100 items-center justify-center flex text-gray-400">
-                                            <span className="text-xs uppercase">{file.mimeType.split("/")[1] || "file"}</span>
+                                            <span className="text-xs uppercase">{file.mimeType?.split("/")[1] || "file"}</span>
                                         </div>
                                     )}
                                     <div className="w-full items-center flex text-gray-500">
@@ -380,12 +429,24 @@ export const CenterContent: React.FC = () => {
                                             <h1 className="text-md text-gray-900 line-clamp-2 w-full">{file.name}</h1>
                                             <p className="text-gray-500 text-xs">{formatBytes(file.size)}</p>
                                         </div>
-                                        <button
-                                            onClick={(e) => handleDeleteFile(e, file)}
-                                            className="opacity-0 group-hover:opacity-100 transition hover:text-red-500"
-                                        >
-                                            <DotsThreeIcon />
-                                        </button>
+                                        <div className="relative" ref={menuFileId === file._id ? menuRef : undefined} onDoubleClick={event => event.stopPropagation()} onKeyDown={event => {
+                                            if (event.key === "Escape" && menuFileId === file._id) {
+                                                event.stopPropagation();
+                                                setMenuFileId(null);
+                                                event.currentTarget.querySelector("button")?.focus();
+                                            }
+                                        }}>
+                                            <button type="button" aria-label={"Actions for " + file.name} aria-expanded={menuFileId === file._id}
+                                                onClick={(event) => { event.stopPropagation(); selectFile(file); setMenuFileId(id => id === file._id ? null : file._id); }}
+                                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 transition">
+                                                <DotsThreeIcon />
+                                            </button>
+                                            {menuFileId === file._id && <div className="sti-explorer-menu" onClick={event => event.stopPropagation()}>
+                                                {getFileAppName(file) && <button type="button" onClick={() => { setMenuFileId(null); void openFile(file); }}>Open in {getFileAppName(file)}</button>}
+                                                <button type="button" onClick={() => { setMenuFileId(null); void openFile(file, true); }}>Download</button>
+                                                <button type="button" onClick={event => { setMenuFileId(null); void handleDeleteFile(event, file); }}>Delete</button>
+                                            </div>}
+                                        </div>
                                     </div>
                                 </div>
                             ))}

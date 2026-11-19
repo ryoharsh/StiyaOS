@@ -1,25 +1,17 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useId, useCallback, useEffect } from 'react';
 import {
   FileTextIcon,
-  FloppyDiskIcon,
   FolderOpenIcon,
-  CopySimpleIcon,
-  ScissorsIcon,
-  ClipboardTextIcon,
   ArrowCounterClockwiseIcon,
   ArrowClockwiseIcon,
   MagnifyingGlassIcon,
   GearIcon,
-  SunIcon,
-  MoonIcon,
   PlusIcon,
   XIcon,
   CodeIcon,
   CheckIcon,
   WarningIcon,
   InfoIcon,
-  PencilSimpleIcon,
-  TrashSimpleIcon,
   CaretLeftIcon,
   CaretRightIcon,
   KeyboardIcon,
@@ -32,22 +24,25 @@ import {
   MinusIcon,
   NotepadIcon,
   StarIcon,
-  BellRingingIcon,
   ClockIcon,
+  SunIcon,
+  MoonIcon,
+  PencilSimpleIcon,
+  SidebarSimpleIcon,
+  DotsThreeIcon,
+  DownloadSimpleIcon,
   PaintBrushIcon,
+  BookOpenIcon,
+  FolderIcon,
+  TrashIcon,
 } from '@phosphor-icons/react';
 
-interface NoteFile {
-  id: string;
-  name: string;
-  content: string;
-  lastModified: Date;
-  fileType: 'txt' | 'md' | 'json' | 'js' | 'css' | 'html' | 'py' | 'xml' | 'yaml' | 'sql';
-  isUnsaved: boolean;
-  isFavorite: boolean;
-  wordCount: number;
-  charCount: number;
-}
+import { fileExtension, newNote, nextNoteName, useNotesStore, type NoteFile } from './notesStore';
+import type { Editor } from '@tiptap/react';
+import { RichNoteEditor, RichNoteTools } from './RichNoteEditor';
+import './notepad.css';
+
+const editedDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 interface FindReplaceState {
   findText: string;
@@ -60,6 +55,10 @@ interface FindReplaceState {
   matchPositions: Array<{ start: number; end: number }>;
 }
 
+type Notification = { type: 'success' | 'error' | 'info' | 'warning'; message: string; restoreId?: string };
+
+const notificationIcons = { success: CheckIcon, error: WarningIcon, info: InfoIcon, warning: WarningIcon };
+
 interface EditorSettings {
   fontSize: number;
   fontFamily: string;
@@ -67,20 +66,43 @@ interface EditorSettings {
   showLineNumbers: boolean;
   showMiniMap: boolean;
   tabSize: number;
-  autoSave: boolean;
-  autoSaveInterval: number;
   highlightActiveLine: boolean;
   showWhitespace: boolean;
 }
 
-const NotepadApp: React.FC = () => {
+const NotepadApp: React.FC<{ initialFile?: File; initialNoteId?: string }> = ({ initialFile, initialNoteId }) => {
+  const fontSizeId = useId();
+  const settingsTitleId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const miniMapRef = useRef<HTMLDivElement>(null);
+  const findInputRef = useRef<HTMLInputElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const librarySearch = useRef<HTMLInputElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const settingsHeading = useRef<HTMLHeadingElement>(null);
+  const closedNoteHeading = useRef<HTMLHeadingElement>(null);
 
-  const [files, setFiles] = useState<NoteFile[]>([]);
-  const [activeFileId, setActiveFileId] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const files = useNotesStore(state => state.files);
+  const setFiles = useNotesStore(state => state.setFiles);
+  const storageError = useNotesStore(state => state.storageError);
+  const folders = useNotesStore(state => state.folders);
+  const addFolder = useNotesStore(state => state.addFolder);
+  const [selectedFileId, setActiveFileId] = useState<string | null | undefined>(initialNoteId);
+  const [libraryView, setLibraryView] = useState<'library' | 'recent' | 'drafts' | 'deleted'>('library');
+  const availableFiles = files.filter(file => file.deleted === (libraryView === 'deleted'));
+  const activeFileId = selectedFileId === null ? null : availableFiles.find(file => file.id === selectedFileId)?.id ?? availableFiles[0]?.id ?? null;
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [query, setQuery] = useState('');
+  const [reading, setReading] = useState(true);
+  const [richEditor, setRichEditor] = useState<Editor | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [folderForm, setFolderForm] = useState<{ name: string; parent: string } | null>(null);
+  const [organizing, setOrganizing] = useState<{ id: string; folder: string; tags: string } | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [showFindReplace, setShowFindReplace] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -94,114 +116,177 @@ const NotepadApp: React.FC = () => {
     totalMatches: 0,
     matchPositions: []
   });
-  const [undoStack, setUndoStack] = useState<string[]>([]);
-  const [redoStack, setRedoStack] = useState<string[]>([]);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info' | 'warning', message: string } | null>(null);
+  const history = useNotesStore(state => activeFileId ? state.revisions[activeFileId] : undefined);
+  const undoStack = history?.undo ?? [];
+  const redoStack = history?.redo ?? [];
+  const [notification, setNotification] = useState<Notification | null>(null);
+  const [toastPaused, setToastPaused] = useState(false);
+  const restoreId = notification?.restoreId;
+  const NotificationIcon = notification ? notificationIcons[notification.type] : null;
   const [editorSettings, setEditorSettings] = useState<EditorSettings>({
     fontSize: 14,
-    fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+    fontFamily: 'auto',
     wordWrap: true,
     showLineNumbers: true,
     showMiniMap: false,
     tabSize: 2,
-    autoSave: false,
-    autoSaveInterval: 30,
     highlightActiveLine: true,
     showWhitespace: false
   });
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 });
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [splitView, setSplitView] = useState(false);
-  const [activePanel, setActivePanel] = useState<'editor' | 'preview'>('editor');
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; fileId: string } | null>(null);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [showSearchHistory, setShowSearchHistory] = useState(false);
 
+  const showNotification = useCallback((type: Notification['type'], message: string, restoreId?: string) => {
+    setToastPaused(false);
+    setNotification({ type, message, restoreId });
+  }, []);
+
+  useEffect(() => {
+    if (!notification || toastPaused) return;
+    const timeout = window.setTimeout(() => setNotification(null), notification.restoreId ? 8000 : 4500);
+    return () => window.clearTimeout(timeout);
+  }, [notification, toastPaused]);
+
+  useEffect(() => {
+    if (showSettings) settingsHeading.current?.focus();
+  }, [showSettings]);
+
+  useEffect(() => { if (searchOpen) librarySearch.current?.focus(); }, [searchOpen, libraryOpen]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    return () => document.removeEventListener('pointerdown', dismiss, true);
+  }, [menuOpen]);
+
   const activeFile = files.find(file => file.id === activeFileId);
 
-  // Create new file
-  const createNewFile = useCallback((fileType: NoteFile['fileType'] = 'txt') => {
-    const extension = fileType === 'txt' ? 'txt' : fileType;
-    const newFile: NoteFile = {
-      id: Date.now().toString(),
-      name: `Untitled-${files.length + 1}.${extension}`,
-      content: '',
-      lastModified: new Date(),
-      fileType: fileType,
-      isUnsaved: false,
-      isFavorite: false,
-      wordCount: 0,
-      charCount: 0
-    };
-    setFiles(prev => [...prev, newFile]);
-    setActiveFileId(newFile.id);
-    showNotification('success', 'New file created');
-  }, [files.length]);
+  const prose = activeFile?.fileType === 'txt' || activeFile?.fileType === 'md';
+  const displayTitle = activeFile && (prose ? activeFile.name.replace(/\.(txt|md)$/i, '') || activeFile.name : activeFile.name);
+  const isReading = Boolean(activeFile?.deleted || (reading && prose && activeFile?.content));
+  const searchTerm = query.trim().toLowerCase();
+  const visibleFiles = availableFiles.filter(file =>
+    (libraryView !== 'drafts' || file.draft) &&
+    (!searchTerm || [file.name, file.content, file.folder, ...file.tags].some(value => value.toLowerCase().includes(searchTerm))))
+    .sort((a, b) => b.lastModified.getTime() - a.lastModified.getTime());
+  const isLibrary = libraryView === 'library' && !searchTerm;
+  const favoriteFiles = visibleFiles.filter(file => file.isFavorite);
+  const draftCount = files.filter(file => file.draft && !file.deleted).length;
+  const deletedCount = files.filter(file => file.deleted).length;
 
-  // Update file content with undo support
-  const updateFileContent = useCallback((content: string) => {
-    if (!activeFileId) return;
-
-    const activeFile = files.find(f => f.id === activeFileId);
-    if (!activeFile) return;
-
-    // Only add to undo stack if content actually changed
-    if (activeFile.content !== content) {
-      setUndoStack(prev => [...prev.slice(-49), activeFile.content]); // Keep last 50 states
-      setRedoStack([]);
+  function openLibraryView(view: typeof libraryView) {
+    setQuery('');
+    setSearchOpen(false);
+    setLibraryView(view);
+    setOrganizing(null);
+    setRenaming(null);
+    setShowFindReplace(false);
+    if (view === 'drafts' || view === 'deleted') {
+      const first = files.find(file => view === 'deleted' ? file.deleted : file.draft && !file.deleted);
+      if (first) selectNote(first.id, false);
     }
+  }
 
-    setFiles(prev => prev.map(file =>
-      file.id === activeFileId
-        ? {
-          ...file,
-          content,
-          isUnsaved: true,
-          lastModified: new Date(),
-          wordCount: content.trim() ? content.trim().split(/\s+/).length : 0,
-          charCount: content.length
-        }
-        : file
-    ));
-  }, [activeFileId, files]);
+  function createFolder(event: React.FormEvent) {
+    event.preventDefault();
+    if (!folderForm) return;
+    const name = folderForm.name.trim();
+    if (!name || name.includes('/')) return;
+    const path = [folderForm.parent, name].filter(Boolean).join('/');
+    if (folders.includes(path)) {
+      showNotification('info', 'A folder with that name already exists here.');
+      return;
+    }
+    addFolder(path);
+    setFolderForm(null);
+    openLibraryView('library');
+  }
 
+  function openOrganization(file: NoteFile) {
+    setLibraryOpen(false);
+    setRenaming(null);
+    setOrganizing({ id: file.id, folder: file.folder, tags: file.tags.join(', ') });
+  }
+
+  function organizeNote(event: React.FormEvent) {
+    event.preventDefault();
+    if (!organizing) return;
+    const tags = [...new Set(organizing.tags.split(',').map(tag => tag.trim()).filter(Boolean))];
+    setFiles(items => items.map(file => file.id === organizing.id ? { ...file, folder: organizing.folder, tags } : file));
+    setOrganizing(null);
+  }
+
+  function closeSettings() {
+    setShowSettings(false);
+    settingsButton.current?.focus();
+  }
+
+  function toggleSettings() {
+    setShowFindReplace(false);
+    setShowSettings(open => !open);
+    setLibraryOpen(false);
+  }
+
+  function toggleReading() {
+    setReading(!isReading);
+    if (isReading) window.requestAnimationFrame(() => richEditor?.commands.focus());
+    setShowFindReplace(false);
+    setShowSettings(false);
+  }
+
+  const createNewFile = useCallback((fileType = 'md') => {
+    const note = newNote(nextNoteName(useNotesStore.getState().files, fileType));
+    setFiles(items => [...items, note]);
+    setActiveFileId(note.id);
+    setReading(false);
+    setLibraryOpen(false);
+    window.requestAnimationFrame(() => rootRef.current?.querySelector<HTMLElement>('[aria-label="Note editor"]')?.focus());
+    setQuery('');
+    setLibraryView('library');
+  }, [setFiles]);
+
+  function updateFileContent(content: string) {
+    if (activeFileId) useNotesStore.getState().editNote(activeFileId, content);
+    setFindReplace(prev => prev.totalMatches ? { ...prev, totalMatches: 0, currentMatch: 0, matchPositions: [] } : prev);
+  }
   // File operations
   const openFile = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
 
-  const handleFileOpen = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+  const openTextFile = useCallback(async (file: File, signal?: AbortSignal) => {
+    try {
+      const content = await file.text();
+      if (signal?.aborted) return;
+      const note = newNote(file.name, content, new Date(file.lastModified));
+      setFiles(items => [...items, note]);
+      setActiveFileId(note.id);
+      setLibraryOpen(false);
+      setLibraryView('library');
+      setQuery('');
+    } catch {
+      if (!signal?.aborted) showNotification('error', 'Could not open this file.');
+    }
+  }, [setFiles, showNotification]);
+
+  useEffect(() => {
+    if (!initialFile) return;
+    const controller = new AbortController();
+    void openTextFile(initialFile, controller.signal);
+    return () => controller.abort();
+  }, [initialFile, openTextFile]);
+
+  const handleFileOpen = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file) void openTextFile(file);
+  };
+  const saveFile = (file = activeFile) => {
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const content = e.target?.result as string;
-      const fileExtension = file.name.split('.').pop()?.toLowerCase() as NoteFile['fileType'] || 'txt';
-
-      const newFile: NoteFile = {
-        id: Date.now().toString(),
-        name: file.name,
-        content: content,
-        lastModified: new Date(file.lastModified),
-        fileType: fileExtension,
-        isUnsaved: false,
-        isFavorite: false,
-        wordCount: content.trim() ? content.trim().split(/\s+/).length : 0,
-        charCount: content.length
-      };
-
-      setFiles(prev => [...prev, newFile]);
-      setActiveFileId(newFile.id);
-      showNotification('success', `Opened ${file.name}`);
-    };
-
-    reader.readAsText(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }, []);
-
-  const saveFile = useCallback(() => {
-    if (!activeFile) return;
 
     const mimeTypes: Record<string, string> = {
       'txt': 'text/plain',
@@ -216,231 +301,287 @@ const NotepadApp: React.FC = () => {
       'sql': 'text/x-sql'
     };
 
-    const blob = new Blob([activeFile.content], { type: mimeTypes[activeFile.fileType] || 'text/plain' });
+    const blob = new Blob([file.content], { type: mimeTypes[file.fileType] || 'text/plain' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = activeFile.name;
+    link.download = file.name;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    setFiles(items => items.map(note => note.id === file.id ? { ...note, isUnsaved: false } : note));
+    showNotification('success', 'Export started');
+  };
 
-    setFiles(prev => prev.map(file =>
-      file.id === activeFileId
-        ? { ...file, isUnsaved: false }
-        : file
+  function moveToDeleted(fileId: string) {
+    setFiles(items => items.map(file => file.id === fileId ? { ...file, deleted: true } : file));
+    if (renaming?.id === fileId) setRenaming(null);
+    if (organizing?.id === fileId) setOrganizing(null);
+    if (activeFileId === fileId) setOpenNote(visibleFiles.find(file => file.id !== fileId)?.id ?? null);
+    showNotification('info', 'Note moved to Deleted', fileId);
+  }
+
+  function restoreFile(fileId: string, open = true) {
+    setFiles(items => items.map(file => file.id === fileId ? { ...file, deleted: false } : file));
+    if (open) {
+      setLibraryView('library');
+      setActiveFileId(fileId);
+    }
+    showNotification('success', 'Note restored');
+  }
+
+  function setOpenNote(id: string | null) {
+    setActiveFileId(id);
+    setReading(true);
+    setShowFindReplace(false);
+    setShowSettings(false);
+    setOrganizing(null);
+    setRenaming(null);
+    setCursorPosition({ line: 1, column: 1 });
+    setFindReplace(prev => ({ ...prev, totalMatches: 0, currentMatch: 0, matchPositions: [] }));
+  }
+
+  function closeNote() {
+    setOpenNote(null);
+    setLibraryOpen(false);
+    setMenuOpen(false);
+    setContextMenu(null);
+    window.requestAnimationFrame(() => closedNoteHeading.current?.focus());
+  }
+
+  function selectNote(id: string, dismissLibrary = true) {
+    setOpenNote(id);
+    if (dismissLibrary) setLibraryOpen(false);
+    if (gutterRef.current) gutterRef.current.scrollTop = 0;
+  }
+
+  function renderNote(file: NoteFile) {
+    const label = /\.(md|txt)$/i.test(file.name) ? file.name.slice(0, -file.fileType.length - 1) || file.name : file.name;
+    return (
+      <div className="stiya-notes__note-row" key={file.id} data-active={file.id === activeFileId}>
+        <button type="button" className="stiya-notes__note" aria-current={file.id === activeFileId ? 'page' : undefined} title={file.name} onClick={() => selectNote(file.id)} onContextMenu={event => {
+          if (file.deleted) return;
+          event.preventDefault();
+          const area = rootRef.current?.getBoundingClientRect();
+          if (area) setContextMenu({ x: Math.max(0, Math.min(event.clientX - area.left, area.width - 178)), y: Math.max(0, Math.min(event.clientY - area.top, area.height - 195)), fileId: file.id });
+        }}>
+          <span className="stiya-notes__note-icon">{getFileIcon(file.fileType, 14)}</span>
+          <span className="stiya-notes__note-name">{label}</span>
+        </button>
+        {file.id === activeFileId && <button type="button" className="stiya-notes__note-close" title="Close note"
+          aria-label={'Close ' + label} onClick={closeNote}>
+          <XIcon size={14} aria-hidden />
+        </button>}
+      </div>
+    );
+  }
+
+  function renderFolders(parent = ''): React.ReactNode {
+    return folders.filter(folder => folder.slice(0, Math.max(0, folder.lastIndexOf('/'))) === parent).map(folder => (
+      <details key={folder} className="stiya-notes__folder" open>
+        <summary title={folder}><CaretRightIcon size={10} aria-hidden /><FolderIcon size={14} aria-hidden /><span>{folder.split('/').at(-1)}</span></summary>
+        <div>{renderFolders(folder)}{visibleFiles.filter(file => file.folder === folder).map(renderNote)}</div>
+      </details>
     ));
+  }
 
-    showNotification('success', 'File saved successfully');
-  }, [activeFile, activeFileId]);
+  function renameNote(event: React.FormEvent) {
+    event.preventDefault();
+    if (!renaming?.name.trim()) return;
+    const name = renaming.name.trim();
+    setFiles(items => items.map(file => file.id === renaming.id ? { ...file, name, fileType: fileExtension(name), isUnsaved: true } : file));
+    setRenaming(null);
+  }
 
-  const closeFile = useCallback((fileId: string) => {
-    const fileToClose = files.find(f => f.id === fileId);
-    if (fileToClose?.isUnsaved) {
-      // In a full implementation, show a confirmation dialog
-      if (!window.confirm('You have unsaved changes. Are you sure you want to close this file?')) {
-        return;
+  function toggleFavorite(id: string) {
+    setFiles(items => items.map(file => file.id === id ? { ...file, isFavorite: !file.isFavorite } : file));
+  }
+
+  function duplicate(file: NoteFile) {
+    const suffix = '.' + file.fileType;
+    const base = file.name.toLowerCase().endsWith(suffix) ? file.name.slice(0, -suffix.length) : file.name;
+    const names = new Set(useNotesStore.getState().files.map(note => note.name.toLowerCase()));
+    let name = base + ' copy' + suffix;
+    for (let index = 2; names.has(name.toLowerCase()); index++) name = base + ' copy ' + index + suffix;
+    const note = { ...newNote(name, file.content), folder: file.folder, tags: file.tags, draft: file.draft };
+    setFiles(items => [...items, note]);
+    setActiveFileId(note.id);
+    setReading(false);
+    setLibraryOpen(false);
+    setQuery('');
+    setLibraryView('library');
+  }
+
+  function moveRevision(direction: 'undo' | 'redo') {
+    if (!activeFileId) return;
+    useNotesStore.getState().moveRevision(activeFileId, direction);
+    setFindReplace(prev => prev.totalMatches ? { ...prev, totalMatches: 0, currentMatch: 0, matchPositions: [] } : prev);
+  }
+  const undo = () => moveRevision('undo');
+  const redo = () => moveRevision('redo');
+  async function copyOrCut(cut: boolean) {
+    if (prose && richEditor?.isEditable) {
+      const editor = richEditor;
+      const { doc, selection } = editor.state;
+      if (selection.empty) return;
+      try {
+        await navigator.clipboard.writeText(doc.textBetween(selection.from, selection.to, '\n'));
+        if (cut && !editor.isDestroyed && editor.isEditable && editor.state.doc === doc && editor.state.selection.eq(selection)) {
+          editor.chain().focus().deleteSelection().run();
+        }
+      } catch { showNotification('error', 'Could not write to the clipboard.'); }
+      return;
+    }
+    const editor = textareaRef.current;
+    if (!editor || !activeFileId) return;
+    const { value, selectionStart, selectionEnd } = editor;
+    if (selectionStart === selectionEnd) return;
+    try {
+      await navigator.clipboard.writeText(value.slice(selectionStart, selectionEnd));
+      if (cut && editor === textareaRef.current && value === editor.value) {
+        updateFileContent(value.slice(0, selectionStart) + value.slice(selectionEnd));
+        editor.focus();
       }
-    }
+    } catch { showNotification('error', 'Could not write to the clipboard.'); }
+  }
 
-    setFiles(prev => prev.filter(file => file.id !== fileId));
-    if (activeFileId === fileId) {
-      const remainingFiles = files.filter(file => file.id !== fileId);
-      setActiveFileId(remainingFiles.length > 0 ? remainingFiles[0].id : null);
-    }
-    showNotification('info', 'File closed');
-  }, [activeFileId, files]);
-
-  // Text operations
-  const undo = useCallback(() => {
-    if (undoStack.length === 0 || !activeFile) return;
-
-    const previousContent = undoStack[undoStack.length - 1];
-    setRedoStack(prev => [activeFile.content, ...prev]);
-    setUndoStack(prev => prev.slice(0, -1));
-
-    setFiles(prev => prev.map(file =>
-      file.id === activeFileId
-        ? { ...file, content: previousContent, isUnsaved: true }
-        : file
-    ));
-  }, [undoStack, activeFile, activeFileId]);
-
-  const redo = useCallback(() => {
-    if (redoStack.length === 0) return;
-
-    const nextContent = redoStack[0];
-    if (activeFile) {
-      setUndoStack(prev => [...prev, activeFile.content]);
-    }
-    setRedoStack(prev => prev.slice(1));
-
-    setFiles(prev => prev.map(file =>
-      file.id === activeFileId
-        ? { ...file, content: nextContent, isUnsaved: true }
-        : file
-    ));
-  }, [redoStack, activeFile, activeFileId]);
-
-  const copyText = useCallback(() => {
-    if (textareaRef.current) {
-      const selectedText = textareaRef.current.value.substring(
-        textareaRef.current.selectionStart,
-        textareaRef.current.selectionEnd
-      );
-      if (selectedText) {
-        navigator.clipboard.writeText(selectedText);
-        showNotification('success', 'Text copied to clipboard');
-      }
-    }
-  }, []);
-
-  const cutText = useCallback(() => {
-    if (textareaRef.current) {
-      const start = textareaRef.current.selectionStart;
-      const end = textareaRef.current.selectionEnd;
-      const selectedText = textareaRef.current.value.substring(start, end);
-
-      if (selectedText) {
-        navigator.clipboard.writeText(selectedText);
-        const newContent = textareaRef.current.value.substring(0, start) +
-          textareaRef.current.value.substring(end);
-        updateFileContent(newContent);
-        showNotification('success', 'Text cut to clipboard');
-      }
-    }
-  }, [updateFileContent]);
-
-  const pasteText = useCallback(async () => {
+  async function pasteText() {
+    const rich = prose ? richEditor : null;
+    const editor = textareaRef.current;
+    if (!rich && !editor) return;
     try {
       const text = await navigator.clipboard.readText();
-      if (textareaRef.current && activeFile) {
-        const start = textareaRef.current.selectionStart;
-        const end = textareaRef.current.selectionEnd;
-        const newContent = activeFile.content.substring(0, start) +
-          text +
-          activeFile.content.substring(end);
-        updateFileContent(newContent);
-        showNotification('success', 'Text pasted from clipboard');
+      if (rich && !rich.isDestroyed && rich.isEditable) {
+        rich.view.pasteText(text);
+        rich.commands.focus();
       }
-    } catch (err) {
-      showNotification('error', 'Failed to paste from clipboard');
+      if (!editor || editor !== textareaRef.current) return;
+      const { value, selectionStart, selectionEnd } = editor;
+      updateFileContent(value.slice(0, selectionStart) + text + value.slice(selectionEnd));
+      editor.focus();
+    } catch { showNotification('error', 'Could not read from the clipboard.'); }
+  }
+
+  function getFindPattern() {
+    const flags = findReplace.caseSensitive ? 'g' : 'gi';
+    let pattern: RegExp;
+
+    if (findReplace.useRegex) {
+      pattern = new RegExp(findReplace.findText, flags);
+    } else if (findReplace.wholeWord) {
+      pattern = new RegExp(`\\b${findReplace.findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, flags);
+    } else {
+      pattern = new RegExp(findReplace.findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
     }
-  }, [activeFile, updateFileContent]);
+    return pattern;
+  }
 
-  const selectAll = useCallback(() => {
-    if (textareaRef.current) {
-      textareaRef.current.select();
-      showNotification('info', 'All text selected');
+  function findMatches(pattern: RegExp) {
+    if (prose && richEditor) {
+      const matches: Array<{ start: number; end: number; text: string; index: number }> = [];
+      richEditor.state.doc.descendants((node, position) => {
+        if (!node.isTextblock) return;
+        const text = node.textBetween(0, node.content.size, '', '\n');
+        for (const match of text.matchAll(pattern)) {
+          const start = position + 1 + match.index;
+          matches.push({ start, end: start + match[0].length, text, index: match.index });
+        }
+        return false;
+      });
+      return matches;
     }
-  }, []);
+    const text = activeFile?.content ?? '';
+    return [...text.matchAll(pattern)].map(match => ({
+      start: match.index, end: match.index + match[0].length, text, index: match.index,
+    }));
+  }
 
-  // Find and replace functionality
-  const performFind = useCallback(() => {
-    if (!activeFile || !findReplace.findText) return;
+  function focusMatch(match: { start: number; end: number }) {
+    if (prose && richEditor) {
+      richEditor.chain().setTextSelection({ from: match.start, to: match.end }).focus().scrollIntoView().run();
+      return;
+    }
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.setSelectionRange(match.start, match.end);
+    textarea.focus();
+    textarea.scrollTop = Math.max(0, (match.start / Math.max(1, textarea.value.length)) * textarea.scrollHeight - textarea.clientHeight / 2);
+  }
 
+  function performFind() {
+    if (!activeFile || !findReplace.findText || (prose && !richEditor)) return;
     try {
-      const flags = findReplace.caseSensitive ? 'g' : 'gi';
-      let pattern: RegExp;
-
-      if (findReplace.useRegex) {
-        pattern = new RegExp(findReplace.findText, flags);
-      } else if (findReplace.wholeWord) {
-        pattern = new RegExp(`\\b${findReplace.findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, flags);
-      } else {
-        pattern = new RegExp(findReplace.findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
-      }
-
-      const matches: Array<{ start: number; end: number }> = [];
-      let match;
-      while ((match = pattern.exec(activeFile.content)) !== null) {
-        matches.push({ start: match.index, end: match.index + match[0].length });
-      }
-
+      const matches = findMatches(getFindPattern()).map(({ start, end }) => ({ start, end }));
       setFindReplace(prev => ({
         ...prev,
         totalMatches: matches.length,
         currentMatch: matches.length > 0 ? 1 : 0,
-        matchPositions: matches
+        matchPositions: matches,
       }));
-
-      if (matches.length > 0 && textareaRef.current) {
-        textareaRef.current.setSelectionRange(matches[0].start, matches[0].end);
-        textareaRef.current.focus();
-
-        // Scroll to the match
-        const textarea = textareaRef.current;
-        const lineHeight = parseInt(getComputedStyle(textarea).lineHeight);
-        const scrollTop = Math.max(0, (matches[0].start / activeFile.content.length) * textarea.scrollHeight - textarea.clientHeight / 2);
-        textarea.scrollTop = scrollTop;
-      }
-
-      // Add to search history
-      if (findReplace.findText && !searchHistory.includes(findReplace.findText)) {
+      if (matches.length) focusMatch(matches[0]);
+      if (!searchHistory.includes(findReplace.findText)) {
         setSearchHistory(prev => [findReplace.findText, ...prev].slice(0, 10));
       }
-    } catch (error) {
+    } catch {
       showNotification('error', 'Invalid search pattern');
     }
-  }, [activeFile, findReplace, searchHistory]);
+  }
 
-  const navigateMatch = useCallback((direction: 'next' | 'prev') => {
-    if (findReplace.matchPositions.length === 0) return;
+  function navigateMatch(direction: 'next' | 'prev') {
+    const { matchPositions, currentMatch, totalMatches } = findReplace;
+    if (!totalMatches) return;
+    const offset = direction === 'next' ? 1 : -1;
+    const nextIndex = (currentMatch - 1 + offset + totalMatches) % totalMatches;
+    setFindReplace(prev => ({ ...prev, currentMatch: nextIndex + 1 }));
+    focusMatch(matchPositions[nextIndex]);
+  }
 
-    const newIndex = direction === 'next'
-      ? (findReplace.currentMatch % findReplace.totalMatches) + 1
-      : findReplace.currentMatch - 1 < 1 ? findReplace.totalMatches : findReplace.currentMatch - 1;
-
-    setFindReplace(prev => ({ ...prev, currentMatch: newIndex }));
-
-    const match = findReplace.matchPositions[newIndex - 1];
-    if (match && textareaRef.current) {
-      textareaRef.current.setSelectionRange(match.start, match.end);
-      textareaRef.current.focus();
-    }
-  }, [findReplace]);
-
-  const replaceCurrent = useCallback(() => {
-    if (!activeFile || !findReplace.findText || findReplace.matchPositions.length === 0) return;
-
+  function replaceCurrent() {
+    if (!activeFile || !findReplace.findText) return;
     const match = findReplace.matchPositions[findReplace.currentMatch - 1];
     if (!match) return;
-
-    const newContent = activeFile.content.substring(0, match.start) +
-      findReplace.replaceText +
-      activeFile.content.substring(match.end);
-    updateFileContent(newContent);
-
-    performFind();
+    if (prose && richEditor?.isEditable) {
+      const { state, view } = richEditor;
+      view.dispatch(state.tr.insertText(findReplace.replaceText, match.start, match.end));
+    } else if (!prose) {
+      updateFileContent(activeFile.content.slice(0, match.start) + findReplace.replaceText + activeFile.content.slice(match.end));
+    }
+    setFindReplace(prev => ({ ...prev, totalMatches: 0, currentMatch: 0, matchPositions: [] }));
     showNotification('success', 'Replaced occurrence');
-  }, [activeFile, findReplace, updateFileContent, performFind]);
+  }
 
-  const replaceAll = useCallback(() => {
+  function replaceAll() {
     if (!activeFile || !findReplace.findText) return;
-
     try {
-      const flags = findReplace.caseSensitive ? 'g' : 'gi';
-      let pattern: RegExp;
-
-      if (findReplace.useRegex) {
-        pattern = new RegExp(findReplace.findText, flags);
-      } else if (findReplace.wholeWord) {
-        pattern = new RegExp(`\\b${findReplace.findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, flags);
-      } else {
-        pattern = new RegExp(findReplace.findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags);
+      const pattern = getFindPattern();
+      const matches = findMatches(pattern);
+      if (prose && richEditor?.isEditable && matches.length) {
+        const { state, view } = richEditor;
+        const transaction = state.tr;
+        const atMatch = new RegExp(pattern.source, pattern.flags.replace('g', '') + 'y');
+        for (const { start, end, text, index } of matches.toReversed()) {
+          let replacement = findReplace.replaceText;
+          if (findReplace.useRegex) {
+            atMatch.lastIndex = index;
+            const replaced = text.replace(atMatch, replacement);
+            replacement = replaced.slice(index, replaced.length - (text.length - index - (end - start)));
+          }
+          transaction.insertText(replacement, start, end);
+        }
+        view.dispatch(transaction);
+      } else if (!prose) {
+        const replacement = findReplace.replaceText;
+        updateFileContent(findReplace.useRegex
+          ? activeFile.content.replace(pattern, replacement)
+          : activeFile.content.replace(pattern, () => replacement));
       }
-
-      const replacedCount = (activeFile.content.match(pattern) || []).length;
-      const newContent = activeFile.content.replace(pattern, findReplace.replaceText);
-      updateFileContent(newContent);
-
       setFindReplace(prev => ({ ...prev, totalMatches: 0, currentMatch: 0, matchPositions: [] }));
-      showNotification('success', `Replaced ${replacedCount} occurrence(s)`);
-    } catch (error) {
+      showNotification('success', `Replaced ${matches.length} occurrence(s)`);
+    } catch {
       showNotification('error', 'Invalid search pattern');
     }
-  }, [activeFile, findReplace, updateFileContent]);
+  }
 
   // Cursor position tracking
   const handleCursorChange = useCallback(() => {
@@ -454,86 +595,43 @@ const NotepadApp: React.FC = () => {
     }
   }, []);
 
-  // Auto-save functionality
-  useEffect(() => {
-    if (!editorSettings.autoSave || !activeFile?.isUnsaved) return;
-
-    const interval = setInterval(() => {
-      if (activeFile?.isUnsaved) {
-        saveFile();
+  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      if (showSettings) {
+        closeSettings();
+        return;
       }
-    }, editorSettings.autoSaveInterval * 1000);
-
-    return () => clearInterval(interval);
-  }, [editorSettings.autoSave, editorSettings.autoSaveInterval, activeFile, saveFile]);
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const ctrl = e.ctrlKey || e.metaKey;
-
-      if (ctrl && e.key === 'n') {
-        e.preventDefault();
-        createNewFile();
-      } else if (ctrl && e.key === 'o') {
-        e.preventDefault();
-        openFile();
-      } else if (ctrl && e.key === 's') {
-        e.preventDefault();
-        saveFile();
-      } else if (ctrl && e.key === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        undo();
-      } else if ((ctrl && e.key === 'y') || (ctrl && e.shiftKey && e.key === 'z')) {
-        e.preventDefault();
-        redo();
-      } else if (ctrl && e.key === 'f') {
-        e.preventDefault();
-        setShowFindReplace(prev => !prev);
-      } else if (ctrl && e.key === 'h') {
-        e.preventDefault();
-        setShowFindReplace(true);
-      } else if (ctrl && e.key === 'a') {
-        e.preventDefault();
-        selectAll();
-      } else if (e.key === 'Escape') {
-        setShowFindReplace(false);
-        setShowSettings(false);
-        setContextMenu(null);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [createNewFile, openFile, saveFile, undo, redo, selectAll]);
-
-  // Initialize with a default file
-  useEffect(() => {
-    if (files.length === 0) {
-      createNewFile();
+      setLibraryOpen(false);
+      setMenuOpen(false);
+      setShowFindReplace(false);
+      setShowSettings(false);
+      setShowShortcuts(false);
+      setContextMenu(null);
+      setRenaming(null);
+      setOrganizing(null);
+      setFolderForm(null);
+      return;
     }
-  }, [files.length, createNewFile]);
-
-  // Update file stats when content changes
-  useEffect(() => {
-    if (activeFile) {
-      setFiles(prev => prev.map(file =>
-        file.id === activeFileId
-          ? {
-            ...file,
-            wordCount: file.content.trim() ? file.content.trim().split(/\s+/).length : 0,
-            charCount: file.content.length
-          }
-          : file
-      ));
-    }
-  }, [activeFile?.content, activeFileId]);
-
-  const showNotification = (type: 'success' | 'error' | 'info' | 'warning', message: string) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 3000);
-  };
-
+    if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.nativeEvent.isComposing) return;
+    const key = event.key.toLowerCase();
+    const target = event.target as HTMLElement;
+    if ((key === 'z' || key === 'y') && target !== textareaRef.current && target.closest('input, textarea, select')) return;
+    if (key === 'n') createNewFile();
+    else if (key === 'o') openFile();
+    else if (key === 's') saveFile();
+    else if (activeFile?.deleted) return;
+    else if (key === 'z' && !event.shiftKey) undo();
+    else if (key === 'y' || (key === 'z' && event.shiftKey)) redo();
+    else if (key === 'f' || key === 'h') {
+      setReading(false);
+      setShowSettings(false);
+      setShowFindReplace(true);
+      window.requestAnimationFrame(() => findInputRef.current?.focus());
+    } else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
   const getFileIcon = (fileType: string, size: number = 20) => {
     const props = { size, weight: 'fill' as const };
     switch (fileType) {
@@ -556,8 +654,8 @@ const NotepadApp: React.FC = () => {
 
     const baseClass = "w-full h-full resize-none outline-none p-4 font-mono leading-relaxed transition-colors duration-200";
     const themeClass = theme === 'dark'
-      ? 'bg-gray-900 text-gray-100 placeholder-gray-600 selection:bg-blue-500/30'
-      : 'bg-white text-gray-900 placeholder-gray-400 selection:bg-blue-200';
+      ? 'bg-gray-900 text-gray-100 placeholder-gray-600 selection:bg-gray-500/30'
+      : 'bg-white text-gray-900 placeholder-gray-400 selection:bg-gray-200';
 
     return `${baseClass} ${themeClass}`;
   };
@@ -573,286 +671,208 @@ const NotepadApp: React.FC = () => {
   };
 
   return (
-    <div className={`min-h-screen flex flex-col transition-colors duration-200 ${theme === 'dark' ? 'bg-gray-800 text-white' : 'bg-gray-50 text-gray-900'
+    <div ref={rootRef} data-theme={theme} aria-label="Stiya Notes" role="region" onKeyDown={handleKeyDown} className={`stiya-notes relative size-full min-h-0 overflow-hidden flex flex-col transition-colors duration-200 ${theme === 'dark' ? 'bg-gray-800 text-white' : 'bg-gray-50 text-gray-900'
       }`}>
-      {/* Notification Toast */}
-      {notification && (
-        <div className="fixed top-4 right-4 z-50 animate-in slide-in-from-right-full duration-300">
-          <div className={`flex items-center space-x-3 px-5 py-3 rounded-xl shadow-2xl backdrop-blur-sm border ${notification.type === 'success'
-              ? 'bg-green-500/95 text-white border-green-400'
-              : notification.type === 'error'
-                ? 'bg-red-500/95 text-white border-red-400'
-                : notification.type === 'warning'
-                  ? 'bg-yellow-500/95 text-white border-yellow-400'
-                  : 'bg-blue-500/95 text-white border-blue-400'
-            }`}>
-            {notification.type === 'success' && <CheckIcon size={20} weight="bold" />}
-            {notification.type === 'error' && <WarningIcon size={20} weight="bold" />}
-            {notification.type === 'warning' && <BellRingingIcon size={20} weight="bold" />}
-            {notification.type === 'info' && <InfoIcon size={20} weight="bold" />}
-            <span className="font-medium">{notification.message}</span>
-            <button
-              onClick={() => setNotification(null)}
-              className="ml-2 p-1 hover:bg-white/20 rounded-lg transition-colors"
-            >
-              <XIcon size={16} weight="bold" />
-            </button>
-          </div>
+      {notification && NotificationIcon && (
+        <div className="stiya-notes__toast" data-kind={notification.type}
+          onPointerEnter={() => setToastPaused(true)}
+          onPointerLeave={event => setToastPaused(event.currentTarget.contains(document.activeElement))}
+          onFocus={() => setToastPaused(true)}
+          onBlur={event => setToastPaused(event.currentTarget.contains(event.relatedTarget) || event.currentTarget.matches(':hover'))}>
+          <span className="stiya-notes__toast-icon"><NotificationIcon size={17} weight="bold" aria-hidden /></span>
+          <span className="stiya-notes__toast-message" role={notification.type === 'error' ? 'alert' : 'status'}>{notification.message}</span>
+          {restoreId && <button type="button" className="stiya-notes__toast-undo"
+            aria-label="Undo moving note to Deleted" onClick={() => restoreFile(restoreId, false)}>Undo</button>}
+          <button type="button" className="stiya-notes__action" aria-label="Dismiss notification" onClick={() => setNotification(null)}>
+            <XIcon size={15} aria-hidden />
+          </button>
         </div>
       )}
 
-      {/* Menu Bar */}
-      <header className={`border-b backdrop-blur-xl transition-colors duration-200 ${theme === 'dark'
-          ? 'bg-gray-900/95 border-gray-700/50'
-          : 'bg-white/95 border-gray-200/50'
-        }`}>
-        <div className="flex items-center justify-between px-4 py-3">
-          {/* Left: File Operations */}
-          <div className="flex items-center space-x-1">
-            <button
-              onClick={() => createNewFile()}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-300 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-700 hover:text-gray-900'
-                }`}
-              title="New File (Ctrl+N)"
-            >
-              <PlusIcon size={18} weight="bold" />
-              <span className="text-sm font-medium hidden sm:inline">New</span>
-            </button>
-
-            <button
-              onClick={openFile}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-300 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-700 hover:text-gray-900'
-                }`}
-              title="Open File (Ctrl+O)"
-            >
-              <FolderOpenIcon size={18} weight="bold" />
-              <span className="text-sm font-medium hidden sm:inline">Open</span>
-            </button>
-
-            <button
-              onClick={saveFile}
-              disabled={!activeFile}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-300 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-700 hover:text-gray-900'
-                }`}
-              title="Save File (Ctrl+S)"
-            >
-              <FloppyDiskIcon size={18} weight="bold" />
-              <span className="text-sm font-medium hidden sm:inline">Save</span>
-            </button>
-
-            <div className={`w-px h-6 mx-1 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-300'}`} />
-
-            <button
-              onClick={undo}
-              disabled={undoStack.length === 0}
-              className={`p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Undo (Ctrl+Z)"
-            >
-              <ArrowCounterClockwiseIcon size={18} weight="bold" />
-            </button>
-
-            <button
-              onClick={redo}
-              disabled={redoStack.length === 0}
-              className={`p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Redo (Ctrl+Y)"
-            >
-              <ArrowClockwiseIcon size={18} weight="bold" />
-            </button>
+      <div className="stiya-notes__layout" data-library-open={libraryOpen}>
+        {libraryOpen && <button type="button" className="stiya-notes__scrim" aria-label="Dismiss note list" onClick={() => setLibraryOpen(false)} />}
+        <aside className="stiya-notes__library" aria-label="Note list">
+          <div className="stiya-notes__library-header">
+            <h2><NotepadIcon size={18} aria-hidden /> Notes</h2>
+            <button type="button" className="stiya-notes__action" aria-label="Open text file" title="Open text file" onClick={openFile}><FolderOpenIcon size={17} aria-hidden /></button>
+            <button type="button" className="stiya-notes__action stiya-notes__compact" aria-label="Close note list" onClick={() => setLibraryOpen(false)}><XIcon size={17} aria-hidden /></button>
           </div>
-
-          {/* Center: Edit Operations */}
-          <div className="flex items-center space-x-1">
-            <button
-              onClick={copyText}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Copy (Ctrl+C)"
-            >
-              <CopySimpleIcon size={18} weight="bold" />
-            </button>
-
-            <button
-              onClick={cutText}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Cut (Ctrl+X)"
-            >
-              <ScissorsIcon size={18} weight="bold" />
-            </button>
-
-            <button
-              onClick={pasteText}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Paste (Ctrl+V)"
-            >
-              <ClipboardTextIcon size={18} weight="bold" />
-            </button>
-
-            <div className={`w-px h-6 mx-1 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-300'}`} />
-
-            <button
-              onClick={() => setShowFindReplace(!showFindReplace)}
-              className={`p-2 rounded-lg transition-all duration-200 ${showFindReplace
-                  ? theme === 'dark' ? 'bg-blue-600 text-white' : 'bg-blue-100 text-blue-600'
-                  : theme === 'dark' ? 'text-gray-400 hover:text-white hover:bg-gray-700/50' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
-              title="Find & Replace (Ctrl+F)"
-            >
-              <MagnifyingGlassIcon size={18} weight="bold" />
-            </button>
-          </div>
-
-          {/* Right: View Operations */}
-          <div className="flex items-center space-x-1">
-            <button
-              onClick={() => setEditorSettings(prev => ({ ...prev, fontSize: Math.max(8, prev.fontSize - 2) }))}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Decrease Font Size"
-            >
-              <MinusIcon size={18} weight="bold" />
-            </button>
-
-            <span className="text-sm min-w-[3rem] text-center font-medium tabular-nums">
-              {editorSettings.fontSize}px
-            </span>
-
-            <button
-              onClick={() => setEditorSettings(prev => ({ ...prev, fontSize: Math.min(32, prev.fontSize + 2) }))}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Increase Font Size"
-            >
-              <PlusIcon size={18} weight="bold" />
-            </button>
-
-            <div className={`w-px h-6 mx-1 ${theme === 'dark' ? 'bg-gray-700' : 'bg-gray-300'}`} />
-
-            <button
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-yellow-400'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-blue-600'
-                }`}
-              title="Toggle Theme"
-            >
-              {theme === 'dark' ? <SunIcon size={18} weight="bold" /> : <MoonIcon size={18} weight="bold" />}
-            </button>
-
-            <button
-              onClick={() => setShowSettings(!showSettings)}
-              className={`p-2 rounded-lg transition-all duration-200 ${showSettings
-                  ? theme === 'dark' ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-600'
-                  : theme === 'dark' ? 'text-gray-400 hover:text-white hover:bg-gray-700/50' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-                }`}
-              title="Settings"
-            >
-              <GearIcon size={18} weight="bold" />
-            </button>
-
-            <button
-              onClick={() => setShowShortcuts(true)}
-              className={`p-2 rounded-lg transition-all duration-200 ${theme === 'dark'
-                  ? 'hover:bg-gray-700/50 text-gray-400 hover:text-white'
-                  : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                }`}
-              title="Keyboard Shortcuts"
-            >
-              <KeyboardIcon size={18} weight="bold" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* File Tabs */}
-      {files.length > 0 && (
-        <div className={`border-b overflow-x-auto scrollbar-thin ${theme === 'dark' ? 'bg-gray-800/50 border-gray-700/50' : 'bg-gray-50 border-gray-200/50'
-          }`}>
-          <div className="flex items-center">
-            {files.map((file) => (
-              <div
-                key={file.id}
-                className={`group flex items-center space-x-2 px-4 py-2.5 border-r cursor-pointer transition-all duration-200 min-w-[180px] ${activeFileId === file.id
-                    ? theme === 'dark'
-                      ? 'bg-gray-900 border-gray-600 text-white shadow-lg'
-                      : 'bg-white border-gray-300 text-gray-900 shadow-sm'
-                    : theme === 'dark'
-                      ? 'bg-gray-800/50 border-gray-700/50 text-gray-400 hover:bg-gray-700/50 hover:text-gray-200'
-                      : 'bg-gray-100/50 border-gray-200/50 text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                  }`}
-                onClick={() => setActiveFileId(file.id)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setContextMenu({ x: e.clientX, y: e.clientY, fileId: file.id });
-                }}
-              >
-                <div className="flex-shrink-0">
-                  {getFileIcon(file.fileType, 16)}
+          <nav className="stiya-notes__navigation" aria-label="Browse notes">
+            <button type="button" onClick={() => createNewFile()}><PlusIcon size={15} aria-hidden /> New note</button>
+            <button type="button" aria-expanded={searchOpen} onClick={() => {
+              if (searchOpen) setQuery('');
+              else setLibraryView('library');
+              setSearchOpen(!searchOpen);
+            }}><MagnifyingGlassIcon size={15} aria-hidden /> Search</button>
+            {searchOpen && <label className="stiya-notes__search"><MagnifyingGlassIcon size={14} aria-hidden /><input ref={librarySearch} aria-label="Search notes" placeholder="Search notes" value={query} onChange={event => setQuery(event.target.value)} /></label>}
+            <button type="button" aria-pressed={libraryView === 'recent'} onClick={() => openLibraryView(libraryView === 'recent' ? 'library' : 'recent')}><ClockIcon size={15} aria-hidden /> Recent</button>
+            <button type="button" aria-pressed={libraryView === 'drafts'} onClick={() => openLibraryView(libraryView === 'drafts' ? 'library' : 'drafts')}><FileTextIcon size={15} aria-hidden /> Drafts <small>{draftCount}</small></button>
+            <button type="button" aria-pressed={libraryView === 'deleted'} onClick={() => openLibraryView(libraryView === 'deleted' ? 'library' : 'deleted')}><TrashIcon size={15} aria-hidden /> Deleted <small>{deletedCount}</small></button>
+          </nav>
+          <div className="stiya-notes__list">
+            {isLibrary ? <>
+              <section aria-label="Favorites">
+                <h3>Favorites</h3>
+                {favoriteFiles.length ? favoriteFiles.map(renderNote) : <p className="stiya-notes__no-results">No favorites yet</p>}
+              </section>
+              <section aria-label="Folders">
+                <div className="stiya-notes__section-header">
+                  <h3>Folders</h3>
+                  <button type="button" className="stiya-notes__action" aria-label="New folder" title="New folder" onClick={() => setFolderForm({name: '', parent: ''})}><PlusIcon size={14} aria-hidden /></button>
                 </div>
-                <span className="flex-1 truncate text-sm font-medium">
-                  {file.name}
-                </span>
-                <div className="flex items-center space-x-1">
-                  {file.isUnsaved && (
-                    <span className="w-2 h-2 rounded-full bg-orange-500" title="Unsaved changes" />
-                  )}
-                  {file.isFavorite && (
-                    <StarIcon size={12} weight="fill" className="text-yellow-500 flex-shrink-0" />
-                  )}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      closeFile(file.id);
-                    }}
-                    className={`p-0.5 rounded-md opacity-0 group-hover:opacity-100 transition-all duration-200 ${theme === 'dark' ? 'hover:bg-gray-600' : 'hover:bg-gray-200'
-                      }`}
-                  >
-                    <XIcon size={14} weight="bold" />
-                  </button>
+                {folderForm && <form className="stiya-notes__folder-form" onSubmit={createFolder}>
+                  <input aria-label="Folder name" placeholder="Folder name" value={folderForm.name} maxLength={60} onChange={event => setFolderForm({ ...folderForm, name: event.target.value })} autoFocus />
+                  <select aria-label="Parent folder" value={folderForm.parent} onChange={event => setFolderForm({ ...folderForm, parent: event.target.value })}>
+                    <option value="">Top level</option>
+                    {folders.map(folder => <option key={folder}>{folder}</option>)}
+                  </select>
+                  <div><button type="submit" disabled={!folderForm.name.trim() || folderForm.name.includes('/')}>Create</button><button type="button" onClick={() => setFolderForm(null)}>Cancel</button></div>
+                </form>}
+                {renderFolders()}
+                {visibleFiles.filter(file => !file.folder).map(renderNote)}
+                {!folders.length && !visibleFiles.length && <p className="stiya-notes__no-results">No notes yet</p>}
+              </section>
+            </> : <section aria-label="Filtered notes">
+              <div className="stiya-notes__section-header">
+                <h3>{searchTerm ? 'Search results' : libraryView === 'recent' ? 'Recent notes' : libraryView === 'drafts' ? 'Drafts' : 'Deleted'}</h3>
+                <button type="button" className="stiya-notes__action" aria-label="Back to folders" title="Back to folders" onClick={() => openLibraryView('library')}><XIcon size={14} aria-hidden /></button>
+              </div>
+              {visibleFiles.map(renderNote)}
+              {!visibleFiles.length && <p className="stiya-notes__no-results">{libraryView === 'deleted' ? 'No deleted notes' : 'No matching notes'}</p>}
+            </section>}
+          </div>
+          <div className="stiya-notes__library-footer">
+            <button type="button" title="Editor settings" onClick={toggleSettings}><GearIcon size={15} aria-hidden /> Settings</button>
+          </div>
+        </aside>
+        <div className="stiya-notes__workspace">
+          <header className="stiya-notes__document">
+            <button type="button" className="stiya-notes__action stiya-notes__compact" aria-label="Show note list" aria-expanded={libraryOpen} onClick={() => setLibraryOpen(true)}><SidebarSimpleIcon size={19} aria-hidden /></button>
+            <div className="stiya-notes__path">
+              <span>{activeFile?.deleted ? 'Deleted' : 'Library'}</span><CaretRightIcon size={11} aria-hidden />
+              {activeFile?.folder.split('/').filter(Boolean).map((part, index) => <React.Fragment key={index}><span>{part}</span><CaretRightIcon size={11} aria-hidden /></React.Fragment>)}
+              <span title={activeFile?.name}>{activeFile?.name ?? 'Notes'}</span>
+            </div>
+            {activeFile && <button type="button" className="stiya-notes__action" title="Close note" aria-label="Close open note" onClick={closeNote}><XIcon size={17} aria-hidden /></button>}
+            {prose && activeFile.content && !activeFile.deleted && <button type="button" className="stiya-notes__action stiya-notes__mode" aria-label={isReading ? "Edit note" : "Read note"} title={isReading ? "Switch to editing" : "Read with Markdown formatting"} onClick={toggleReading}>
+              {isReading ? <PencilSimpleIcon size={16} aria-hidden /> : <BookOpenIcon size={16} aria-hidden />}
+              <span>{isReading ? "Edit" : "Read"}</span>
+            </button>}
+            {activeFile?.deleted && <button type="button" className="stiya-notes__action stiya-notes__mode" onClick={() => restoreFile(activeFile.id)}>Restore</button>}
+            {activeFile && !activeFile.deleted && <button type="button" className="stiya-notes__action" aria-label={activeFile.isFavorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={activeFile.isFavorite} onClick={() => toggleFavorite(activeFile.id)}><StarIcon size={17} weight={activeFile.isFavorite ? 'fill' : 'regular'} aria-hidden /></button>}
+            <button type="button" className="stiya-notes__action" aria-label="Export note" title="Export note (Ctrl+S)" disabled={!activeFile} onClick={() => saveFile()}><DownloadSimpleIcon size={18} aria-hidden /><span className="stiya-notes__export-label">Export</span></button>
+            <button type="button" className="stiya-notes__action" ref={settingsButton} aria-label="Editor settings" aria-expanded={showSettings} title="Editor settings" onClick={toggleSettings}><GearIcon size={18} aria-hidden /></button>
+            {!activeFile?.deleted && <div ref={menuRef} className="stiya-notes__menu-anchor">
+              <button type="button" className="stiya-notes__action" aria-label="More note actions" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><DotsThreeIcon size={21} weight="bold" aria-hidden /></button>
+              {menuOpen && <div className="stiya-notes__menu stiya-notes__command-list" aria-label="Note actions">
+                <button type="button" disabled={!activeFile} onClick={() => { setMenuOpen(false); if (activeFile) setRenaming({ id: activeFile.id, name: activeFile.name }); }}>Rename note</button>
+                <button type="button" disabled={!activeFile} onClick={() => { setMenuOpen(false); if (activeFile) duplicate(activeFile); }}>Duplicate note</button>
+                <button type="button" disabled={!activeFile || isReading} onClick={() => { setMenuOpen(false); void copyOrCut(false); }}>Copy selection</button>
+                <button type="button" disabled={!activeFile || isReading} onClick={() => { setMenuOpen(false); void copyOrCut(true); }}>Cut selection</button>
+                <button type="button" disabled={!activeFile || isReading} onClick={() => { setMenuOpen(false); void pasteText(); }}>Paste</button>
+                <button type="button" disabled={!activeFile} onClick={() => { setMenuOpen(false); if (activeFile) openOrganization(activeFile); }}>Organize note</button>
+                <button type="button" disabled={!activeFile} onClick={() => { setMenuOpen(false); setFiles(items => items.map(file => file.id === activeFileId ? { ...file, draft: !file.draft } : file)); }}>{activeFile?.draft ? 'Unmark draft' : 'Mark as draft'}</button>
+                <button type="button" disabled={!activeFile} onClick={() => { setMenuOpen(false); if (activeFile) moveToDeleted(activeFile.id); }}>Move to Deleted</button>
+                <button type="button" onClick={() => { setMenuOpen(false); setTheme(theme === 'light' ? 'dark' : 'light'); }}>{theme === 'light' ? 'Dark appearance' : 'Light appearance'}</button>
+                <button type="button" onClick={() => { setMenuOpen(false); setShowShortcuts(true); }}>Keyboard shortcuts</button>
+              </div>}
+            </div>}
+          </header>
+          {showSettings && (
+            <section className="stiya-notes__settings" aria-labelledby={settingsTitleId}>
+              <header className="stiya-notes__settings-header">
+                <div>
+                  <h2 id={settingsTitleId} ref={settingsHeading} tabIndex={-1}>Editor settings</h2>
+                  <p>Customize how notes look and how you write.</p>
+                </div>
+                <button type="button" className="stiya-notes__action" aria-label="Close settings" title="Close settings" onClick={closeSettings}><XIcon size={18} aria-hidden /></button>
+              </header>
+              <div className="stiya-notes__settings-scroll">
+                <div className="stiya-notes__settings-grid">
+                  <section className="stiya-notes__settings-card" aria-labelledby={settingsTitleId + '-appearance'}>
+                    <h3 id={settingsTitleId + '-appearance'}><PaintBrushIcon size={17} aria-hidden /> Appearance</h3>
+                    <div className="stiya-notes__setting-row">
+                      <label htmlFor={fontSizeId}>Text size</label>
+                      <div className="stiya-notes__size-control">
+                        <button type="button" className="stiya-notes__action" aria-label="Decrease text size" disabled={editorSettings.fontSize <= 8} onClick={() => setEditorSettings(prev => ({ ...prev, fontSize: prev.fontSize - 2 }))}><MinusIcon size={15} aria-hidden /></button>
+                        <output id={fontSizeId}>{editorSettings.fontSize} px</output>
+                        <button type="button" className="stiya-notes__action" aria-label="Increase text size" disabled={editorSettings.fontSize >= 32} onClick={() => setEditorSettings(prev => ({ ...prev, fontSize: prev.fontSize + 2 }))}><PlusIcon size={15} aria-hidden /></button>
+                      </div>
+                    </div>
+                    <label className="stiya-notes__setting-row">Font family
+                      <select value={editorSettings.fontFamily} onChange={event => setEditorSettings(prev => ({ ...prev, fontFamily: event.target.value }))}>
+                        <option value="auto">Automatic</option>
+                        <option value="'JetBrains Mono', 'Fira Code', monospace">JetBrains Mono</option>
+                        <option value="'Fira Code', monospace">Fira Code</option>
+                        <option value="'Source Code Pro', monospace">Source Code Pro</option>
+                        <option value="'Cascadia Code', monospace">Cascadia Code</option>
+                        <option value="'Courier New', monospace">Courier New</option>
+                        <option value="'Monaco', monospace">Monaco</option>
+                      </select>
+                    </label>
+                    <div className="stiya-notes__setting-row">
+                      <span>Theme</span>
+                      <div className="stiya-notes__theme-options" role="group" aria-label="Theme">
+                        <button type="button" aria-pressed={theme === 'light'} onClick={() => setTheme('light')}><SunIcon size={15} aria-hidden /> Light</button>
+                        <button type="button" aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}><MoonIcon size={15} aria-hidden /> Dark</button>
+                      </div>
+                    </div>
+                  </section>
+                  <section className="stiya-notes__settings-card" aria-labelledby={settingsTitleId + '-writing'}>
+                    <h3 id={settingsTitleId + '-writing'}><PencilSimpleIcon size={17} aria-hidden /> Writing</h3>
+                    <label className="stiya-notes__setting-row">Wrap lines
+                      <input type="checkbox" checked={editorSettings.wordWrap} onChange={event => setEditorSettings(prev => ({ ...prev, wordWrap: event.target.checked }))} />
+                    </label>
+                    <label className="stiya-notes__setting-row"><span>Line numbers<small>Plain-text files with wrapping off</small></span>
+                      <input type="checkbox" checked={editorSettings.showLineNumbers} onChange={event => setEditorSettings(prev => ({ ...prev, showLineNumbers: event.target.checked }))} />
+                    </label>
+                    <label className="stiya-notes__setting-row"><span>Minimap<small>Plain-text files in wide windows</small></span>
+                      <input type="checkbox" checked={editorSettings.showMiniMap} onChange={event => setEditorSettings(prev => ({ ...prev, showMiniMap: event.target.checked }))} />
+                    </label>
+                    <label className="stiya-notes__setting-row"><span>Tab width<small>Plain-text files</small></span>
+                      <select value={editorSettings.tabSize} onChange={event => setEditorSettings(prev => ({ ...prev, tabSize: Number(event.target.value) }))}>
+                        <option value="2">2 spaces</option>
+                        <option value="4">4 spaces</option>
+                        <option value="8">8 spaces</option>
+                      </select>
+                    </label>
+                  </section>
+                  <section className="stiya-notes__settings-card stiya-notes__settings-storage" aria-labelledby={settingsTitleId + '-storage'}>
+                    <h3 id={settingsTitleId + '-storage'}><ClockIcon size={17} aria-hidden /> Local storage</h3>
+                    <p>{storageError ? 'The last change could not be saved locally.' : 'Notes save automatically on this device.'} Use Export to download a copy.</p>
+                    {activeFile && <dl>
+                      <div><dt>Words</dt><dd>{activeFile.wordCount}</dd></div>
+                      <div><dt>Characters</dt><dd>{activeFile.charCount}</dd></div>
+                      <div><dt>Lines</dt><dd>{getLineCount()}</dd></div>
+                    </dl>}
+                  </section>
                 </div>
               </div>
-            ))}
-
-            <button
-              onClick={() => createNewFile()}
-              className={`p-2.5 rounded-lg transition-all duration-200 flex-shrink-0 ${theme === 'dark'
-                  ? 'text-gray-400 hover:bg-gray-700/50 hover:text-white'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                }`}
-            >
-              <PlusIcon size={18} weight="bold" />
-            </button>
-          </div>
-        </div>
-      )}
-
+            </section>
+          )}
+          <div className="stiya-notes__document-content" hidden={showSettings}>
+          {activeFile && !isReading && <div className="stiya-notes__toolbar" role="group" aria-label="Editor tools">
+            <button type="button" className="stiya-notes__action" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!undoStack.length} onClick={undo}><ArrowCounterClockwiseIcon size={17} aria-hidden /></button>
+            <button type="button" className="stiya-notes__action" aria-label="Redo" title="Redo (Ctrl+Y)" disabled={!redoStack.length} onClick={redo}><ArrowClockwiseIcon size={17} aria-hidden /></button>
+            <button type="button" className="stiya-notes__action" aria-label="Find and replace" aria-pressed={showFindReplace} title="Find and replace" onClick={() => { setShowSettings(false); setShowFindReplace(!showFindReplace); }}><MagnifyingGlassIcon size={17} aria-hidden /></button>
+            {prose && <RichNoteTools editor={richEditor} />}
+          </div>}
+          {renaming && <form className="stiya-notes__organizer" onSubmit={renameNote}>
+            <input className="stiya-notes__rename" aria-label="Note name" value={renaming.name} onChange={event => setRenaming({ ...renaming, name: event.target.value })} maxLength={160} autoFocus />
+            <button type="submit" className="stiya-notes__action" disabled={!renaming.name.trim()}>Rename</button>
+            <button type="button" className="stiya-notes__action" onClick={() => setRenaming(null)}>Cancel</button>
+          </form>}
+          {organizing && <form className="stiya-notes__organizer stiya-notes__metadata-form" onSubmit={organizeNote}>
+            <label>Folder<select value={organizing.folder} onChange={event => setOrganizing({ ...organizing, folder: event.target.value })}>
+              <option value="">Top level</option>
+              {folders.map(folder => <option key={folder}>{folder}</option>)}
+            </select></label>
+            <label>Tags<input aria-label="Tags" value={organizing.tags} placeholder="Separate tags with commas" maxLength={180} onChange={event => setOrganizing({ ...organizing, tags: event.target.value })} /></label>
+            <div><button type="submit" className="stiya-notes__action">Save</button><button type="button" className="stiya-notes__action" onClick={() => setOrganizing(null)}>Cancel</button></div>
+          </form>}
       {/* Find & Replace Panel */}
       {showFindReplace && (
-        <div className={`border-b backdrop-blur-sm p-4 animate-in slide-in-from-top duration-200 ${theme === 'dark' ? 'bg-gray-800/95 border-gray-700/50' : 'bg-white/95 border-gray-200/50'
+        <div className={`stiya-notes__panel border-b backdrop-blur-sm p-4 animate-in slide-in-from-top duration-200 ${theme === 'dark' ? 'bg-gray-800/95 border-gray-700/50' : 'bg-white/95 border-gray-200/50'
           }`}>
           <div className="max-w-5xl mx-auto space-y-3">
             <div className="flex items-center justify-between">
@@ -868,22 +888,24 @@ const NotepadApp: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="stiya-notes__panel-grid grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Find Section */}
               <div className="space-y-3">
                 <div className="relative">
                   <input
                     type="text"
+                    ref={findInputRef}
+                    aria-label="Find in note"
                     placeholder="Find..."
                     value={findReplace.findText}
-                    onChange={(e) => setFindReplace(prev => ({ ...prev, findText: e.target.value }))}
+                    onChange={(e) => setFindReplace(prev => ({ ...prev, findText: e.target.value, totalMatches: 0, currentMatch: 0, matchPositions: [] }))}
                     onFocus={() => setShowSearchHistory(true)}
                     onBlur={() => setTimeout(() => setShowSearchHistory(false), 200)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') performFind();
                       else if (e.key === 'Escape') setShowSearchHistory(false);
                     }}
-                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all duration-200 ${theme === 'dark'
+                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 focus:ring-2 focus:ring-gray-500/50 focus:border-gray-500 transition-all duration-200 ${theme === 'dark'
                         ? 'bg-gray-700/50 border-gray-600 text-white placeholder-gray-400'
                         : 'bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500'
                       }`}
@@ -896,7 +918,7 @@ const NotepadApp: React.FC = () => {
                       {searchHistory.map((item, index) => (
                         <button
                           key={index}
-                          onMouseDown={() => setFindReplace(prev => ({ ...prev, findText: item }))}
+                          onMouseDown={() => setFindReplace(prev => ({ ...prev, findText: item, totalMatches: 0, currentMatch: 0, matchPositions: [] }))}
                           className={`w-full text-left px-4 py-2 text-sm transition-colors ${theme === 'dark' ? 'hover:bg-gray-700' : 'hover:bg-gray-100'
                             }`}
                         >
@@ -912,8 +934,8 @@ const NotepadApp: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={findReplace.caseSensitive}
-                      onChange={(e) => setFindReplace(prev => ({ ...prev, caseSensitive: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-blue-500"
+                      onChange={(e) => setFindReplace(prev => ({ ...prev, caseSensitive: e.target.checked, totalMatches: 0, currentMatch: 0, matchPositions: [] }))}
+                      className="w-4 h-4 rounded accent-gray-500"
                     />
                     <span className="text-sm">Aa</span>
                   </label>
@@ -922,8 +944,8 @@ const NotepadApp: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={findReplace.wholeWord}
-                      onChange={(e) => setFindReplace(prev => ({ ...prev, wholeWord: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-blue-500"
+                      onChange={(e) => setFindReplace(prev => ({ ...prev, wholeWord: e.target.checked, totalMatches: 0, currentMatch: 0, matchPositions: [] }))}
+                      className="w-4 h-4 rounded accent-gray-500"
                     />
                     <span className="text-sm">Whole Word</span>
                   </label>
@@ -932,14 +954,14 @@ const NotepadApp: React.FC = () => {
                     <input
                       type="checkbox"
                       checked={findReplace.useRegex}
-                      onChange={(e) => setFindReplace(prev => ({ ...prev, useRegex: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-blue-500"
+                      onChange={(e) => setFindReplace(prev => ({ ...prev, useRegex: e.target.checked, totalMatches: 0, currentMatch: 0, matchPositions: [] }))}
+                      className="w-4 h-4 rounded accent-gray-500"
                     />
                     <span className="text-sm">Regex</span>
                   </label>
 
                   {findReplace.totalMatches > 0 && (
-                    <span className={`text-sm ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+                    <span className={`text-sm ${theme === 'dark' ? 'text-blue-400' : 'text-gray-700'}`}>
                       {findReplace.currentMatch} of {findReplace.totalMatches}
                     </span>
                   )}
@@ -948,21 +970,21 @@ const NotepadApp: React.FC = () => {
                 <div className="flex space-x-2">
                   <button
                     onClick={performFind}
-                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium"
+                    className="flex-1 px-4 py-2 bg-gray-600 text-white rounded-xl hover:bg-gray-700 transition-colors font-medium"
                   >
                     Find
                   </button>
                   <button
                     onClick={() => navigateMatch('prev')}
                     disabled={findReplace.totalMatches === 0}
-                    className="p-2 bg-blue-600/10 text-blue-600 rounded-xl hover:bg-blue-600/20 transition-colors disabled:opacity-50"
+                    className="p-2 bg-gray-600/10 text-gray-700 rounded-xl hover:bg-gray-600/20 transition-colors disabled:opacity-50"
                   >
                     <CaretLeftIcon size={20} weight="bold" />
                   </button>
                   <button
                     onClick={() => navigateMatch('next')}
                     disabled={findReplace.totalMatches === 0}
-                    className="p-2 bg-blue-600/10 text-blue-600 rounded-xl hover:bg-blue-600/20 transition-colors disabled:opacity-50"
+                    className="p-2 bg-gray-600/10 text-gray-700 rounded-xl hover:bg-gray-600/20 transition-colors disabled:opacity-50"
                   >
                     <CaretRightIcon size={20} weight="bold" />
                   </button>
@@ -977,7 +999,7 @@ const NotepadApp: React.FC = () => {
                   value={findReplace.replaceText}
                   onChange={(e) => setFindReplace(prev => ({ ...prev, replaceText: e.target.value }))}
                   onKeyDown={(e) => e.key === 'Enter' && replaceCurrent()}
-                  className={`w-full px-4 py-2.5 rounded-xl border-2 focus:ring-2 focus:ring-green-500/50 focus:border-green-500 transition-all duration-200 ${theme === 'dark'
+                  className={`w-full px-4 py-2.5 rounded-xl border-2 focus:ring-2 focus:ring-gray-500/50 focus:border-gray-500 transition-all duration-200 ${theme === 'dark'
                       ? 'bg-gray-700/50 border-gray-600 text-white placeholder-gray-400'
                       : 'bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500'
                     }`}
@@ -987,14 +1009,14 @@ const NotepadApp: React.FC = () => {
                   <button
                     onClick={replaceCurrent}
                     disabled={findReplace.totalMatches === 0}
-                    className="flex-1 px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-colors font-medium disabled:opacity-50"
+                    className="flex-1 px-4 py-2 bg-gray-600 text-white rounded-xl hover:bg-gray-700 transition-colors font-medium disabled:opacity-50"
                   >
                     Replace
                   </button>
                   <button
                     onClick={replaceAll}
                     disabled={!findReplace.findText}
-                    className="flex-1 px-4 py-2 bg-orange-600 text-white rounded-xl hover:bg-orange-700 transition-colors font-medium disabled:opacity-50"
+                    className="flex-1 px-4 py-2 bg-gray-600 text-white rounded-xl hover:bg-gray-700 transition-colors font-medium disabled:opacity-50"
                   >
                     Replace All
                   </button>
@@ -1005,204 +1027,26 @@ const NotepadApp: React.FC = () => {
         </div>
       )}
 
-      {/* Settings Panel */}
-      {showSettings && (
-        <div className={`border-b p-6 animate-in slide-in-from-top duration-200 ${theme === 'dark' ? 'bg-gray-800/95 border-gray-700/50' : 'bg-white/95 border-gray-200/50'
-          }`}>
-          <div className="max-w-5xl mx-auto">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-xl font-bold">Editor Settings</h3>
-              <button
-                onClick={() => setShowSettings(false)}
-                className="p-2 rounded-lg hover:bg-gray-700/50 transition-colors"
-              >
-                <XIcon size={20} weight="bold" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Appearance */}
-              <div className="space-y-4">
-                <h4 className="flex items-center space-x-2 font-semibold">
-                  <PaintBrushIcon size={20} weight="bold" className="text-purple-500" />
-                  <span>Appearance</span>
-                </h4>
-
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Font Family</label>
-                    <select
-                      value={editorSettings.fontFamily}
-                      onChange={(e) => setEditorSettings(prev => ({ ...prev, fontFamily: e.target.value }))}
-                      className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 transition-all ${theme === 'dark'
-                          ? 'bg-gray-700/50 border-gray-600 text-white'
-                          : 'bg-gray-50 border-gray-300 text-gray-900'
-                        }`}
-                    >
-                      <option value="'JetBrains Mono', 'Fira Code', monospace">JetBrains Mono</option>
-                      <option value="'Fira Code', monospace">Fira Code</option>
-                      <option value="'Source Code Pro', monospace">Source Code Pro</option>
-                      <option value="'Cascadia Code', monospace">Cascadia Code</option>
-                      <option value="'Courier New', monospace">Courier New</option>
-                      <option value="'Monaco', monospace">Monaco</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Theme</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => setTheme('light')}
-                        className={`p-3 rounded-xl border-2 transition-all ${theme === 'light'
-                            ? 'border-purple-500 bg-purple-50 dark:bg-purple-900/20'
-                            : 'border-gray-300 hover:border-gray-400'
-                          }`}
-                      >
-                        <SunIcon size={24} className="mx-auto mb-1" weight="bold" />
-                        <span className="text-sm">Light</span>
-                      </button>
-                      <button
-                        onClick={() => setTheme('dark')}
-                        className={`p-3 rounded-xl border-2 transition-all ${theme === 'dark'
-                            ? 'border-purple-500 bg-purple-900/20'
-                            : 'border-gray-300 hover:border-gray-400'
-                          }`}
-                      >
-                        <MoonIcon size={24} className="mx-auto mb-1" weight="bold" />
-                        <span className="text-sm">Dark</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Editor */}
-              <div className="space-y-4">
-                <h4 className="flex items-center space-x-2 font-semibold">
-                  <PencilSimpleIcon size={20} weight="bold" className="text-blue-500" />
-                  <span>Editor</span>
-                </h4>
-
-                <div className="space-y-3">
-                  <label className="flex items-center space-x-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editorSettings.wordWrap}
-                      onChange={(e) => setEditorSettings(prev => ({ ...prev, wordWrap: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-blue-500"
-                    />
-                    <span className="text-sm">Word Wrap</span>
-                  </label>
-
-                  <label className="flex items-center space-x-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editorSettings.showLineNumbers}
-                      onChange={(e) => setEditorSettings(prev => ({ ...prev, showLineNumbers: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-blue-500"
-                    />
-                    <span className="text-sm">Line Numbers</span>
-                  </label>
-
-                  <label className="flex items-center space-x-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editorSettings.showMiniMap}
-                      onChange={(e) => setEditorSettings(prev => ({ ...prev, showMiniMap: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-blue-500"
-                    />
-                    <span className="text-sm">Mini Map</span>
-                  </label>
-
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Tab Size</label>
-                    <select
-                      value={editorSettings.tabSize}
-                      onChange={(e) => setEditorSettings(prev => ({ ...prev, tabSize: Number(e.target.value) }))}
-                      className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all ${theme === 'dark'
-                          ? 'bg-gray-700/50 border-gray-600 text-white'
-                          : 'bg-gray-50 border-gray-300 text-gray-900'
-                        }`}
-                    >
-                      <option value="2">2 spaces</option>
-                      <option value="4">4 spaces</option>
-                      <option value="8">8 spaces</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Auto Save & More */}
-              <div className="space-y-4">
-                <h4 className="flex items-center space-x-2 font-semibold">
-                  <ClockIcon size={20} weight="bold" className="text-green-500" />
-                  <span>Automation</span>
-                </h4>
-
-                <div className="space-y-3">
-                  <label className="flex items-center space-x-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={editorSettings.autoSave}
-                      onChange={(e) => setEditorSettings(prev => ({ ...prev, autoSave: e.target.checked }))}
-                      className="w-4 h-4 rounded accent-green-500"
-                    />
-                    <span className="text-sm">Auto Save</span>
-                  </label>
-
-                  {editorSettings.autoSave && (
-                    <div>
-                      <label className="block text-sm font-medium mb-2">Interval (seconds)</label>
-                      <input
-                        type="number"
-                        min="10"
-                        max="300"
-                        value={editorSettings.autoSaveInterval}
-                        onChange={(e) => setEditorSettings(prev => ({ ...prev, autoSaveInterval: Number(e.target.value) }))}
-                        className={`w-full px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-green-500/50 focus:border-green-500 transition-all ${theme === 'dark'
-                            ? 'bg-gray-700/50 border-gray-600 text-white'
-                            : 'bg-gray-50 border-gray-300 text-gray-900'
-                          }`}
-                      />
-                    </div>
-                  )}
-
-                  <div className={`p-4 rounded-xl ${theme === 'dark' ? 'bg-gray-700/50' : 'bg-gray-100'
-                    }`}>
-                    <h5 className="font-medium mb-2">Document Stats</h5>
-                    <div className="space-y-1 text-sm">
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Words:</span>
-                        <span className="font-mono">{activeFile?.wordCount || 0}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Characters:</span>
-                        <span className="font-mono">{activeFile?.charCount || 0}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-500">Lines:</span>
-                        <span className="font-mono">{getLineCount()}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Main Editor Area */}
-      <div className="flex-1 flex relative overflow-hidden">
+      <div className="stiya-notes__canvas" data-prose={Boolean(prose)}>
+      {activeFile && <header className="stiya-notes__page-heading">
+        {!!activeFile.tags.length && <div className="stiya-notes__tags">{activeFile.tags.map(tag => <span className="stiya-notes__file-kind" key={tag}>{tag}</span>)}</div>}
+        <h1>{activeFile.deleted ? displayTitle : <button type="button" title="Rename note" onClick={() => setRenaming({ id: activeFile.id, name: activeFile.name })}>{displayTitle}<PencilSimpleIcon size={15} aria-hidden /></button>}</h1>
+        <div className="stiya-notes__metadata">
+          {activeFile.createdAt && <><time dateTime={activeFile.createdAt.toISOString()}>Created {editedDate.format(activeFile.createdAt)}</time><span aria-hidden>·</span></>}
+          <time dateTime={activeFile.lastModified.toISOString()}>Edited {editedDate.format(activeFile.lastModified)}</time>
+        </div>
+      </header>}
+      <div className="stiya-notes__editor flex-1 flex relative overflow-hidden">
         {/* Line Numbers */}
-        {editorSettings.showLineNumbers && activeFile && (
-          <div className={`flex-shrink-0 border-r font-mono text-sm overflow-hidden ${theme === 'dark'
+        {!isReading && editorSettings.showLineNumbers && !editorSettings.wordWrap && activeFile && !prose && (
+          <div ref={gutterRef} aria-hidden className={`flex-shrink-0 border-r font-mono text-sm overflow-hidden ${theme === 'dark'
               ? 'bg-gray-900/50 border-gray-700/50 text-gray-500'
               : 'bg-gray-50 border-gray-200 text-gray-400'
             }`} style={{ fontSize: `${editorSettings.fontSize}px`, lineHeight: '1.5' }}>
             <div className="p-4 pr-2 text-right select-none" style={{ paddingLeft: '1rem' }}>
               {activeFile.content.split('\n').map((_, index) => (
-                <div key={index} className={`${cursorPosition.line === index + 1 ? 'text-blue-500 font-bold' : ''}`}>
+                <div key={index} className={`${editorSettings.highlightActiveLine && cursorPosition.line === index + 1 ? 'text-blue-500 font-bold' : ''}`}>
                   {index + 1}
                 </div>
               ))}
@@ -1211,60 +1055,55 @@ const NotepadApp: React.FC = () => {
         )}
 
         {/* Editor */}
-        {activeFile ? (
+        {activeFile && prose ? (
+          <RichNoteEditor key={activeFile.id} content={activeFile.content} editable={!isReading}
+            wordWrap={editorSettings.wordWrap}
+            style={{ fontSize: editorSettings.fontSize, fontFamily: editorSettings.fontFamily === 'auto' ? 'inherit' : editorSettings.fontFamily }}
+            onEditor={setRichEditor} onUpdate={updateFileContent} onFocus={() => setReading(false)} />
+        ) : isReading && activeFile ? (
+          <pre className="stiya-notes__reading">{activeFile.content}</pre>
+        ) : activeFile ? (
           <textarea
+            key={activeFile.id}
             ref={textareaRef}
+            aria-label="Note editor"
+            onFocus={() => setReading(false)}
+            onScroll={event => { if (gutterRef.current) gutterRef.current.scrollTop = event.currentTarget.scrollTop; }}
             value={activeFile.content}
             onChange={(e) => {
               updateFileContent(e.target.value);
               handleCursorChange();
             }}
-            onKeyUp={handleCursorChange}
-            onClick={handleCursorChange}
+            onSelect={handleCursorChange}
             className={getSyntaxHighlight()}
             style={{
               fontSize: `${editorSettings.fontSize}px`,
-              fontFamily: editorSettings.fontFamily,
+              fontFamily: editorSettings.fontFamily === 'auto' ? "'JetBrains Mono', 'Fira Code', monospace" : editorSettings.fontFamily,
               whiteSpace: editorSettings.wordWrap ? 'pre-wrap' : 'pre',
               tabSize: editorSettings.tabSize,
               lineHeight: '1.5'
             }}
-            placeholder="Start typing..."
+            placeholder="Start typing."
             spellCheck={false}
+            data-wrap={editorSettings.wordWrap}
             wrap={editorSettings.wordWrap ? 'soft' : 'off'}
           />
         ) : (
-          <div className={`flex-1 flex items-center justify-center ${theme === 'dark' ? 'bg-gray-900 text-gray-500' : 'bg-white text-gray-400'
-            }`}>
-            <div className="text-center max-w-md px-6">
-              <NotepadIcon size={64} className="mx-auto mb-6 opacity-50" weight="duotone" />
-              <h3 className="text-2xl font-bold mb-2">Welcome to Notepad Pro</h3>
-              <p className="mb-6 text-lg">Create a new file or open an existing one to start editing</p>
-              <div className="flex space-x-4 justify-center">
-                <button
-                  onClick={() => createNewFile()}
-                  className="px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium shadow-lg"
-                >
-                  <PlusIcon size={20} className="inline mr-2" weight="bold" />
-                  New File
-                </button>
-                <button
-                  onClick={openFile}
-                  className={`px-6 py-3 border-2 rounded-xl transition-colors font-medium ${theme === 'dark'
-                      ? 'border-gray-600 text-gray-300 hover:bg-gray-800'
-                      : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-                    }`}
-                >
-                  <FolderOpenIcon size={20} className="inline mr-2" weight="bold" />
-                  Open File
-                </button>
+          <div className="stiya-notes__empty">
+            <div className="stiya-notes__empty-content">
+              <span className="stiya-notes__empty-icon"><NotepadIcon size={27} aria-hidden /></span>
+              <h3 ref={closedNoteHeading} tabIndex={-1}>No note open</h3>
+              <p>{availableFiles.length ? 'Choose a note from the library or start a new one.' : 'Create a note or import a text file to get started.'}</p>
+              <div className="stiya-notes__empty-actions">
+                <button type="button" className="stiya-notes__empty-primary" onClick={() => createNewFile()}><PlusIcon size={17} aria-hidden /> New note</button>
+                <button type="button" onClick={openFile}><FolderOpenIcon size={17} aria-hidden /> Open file</button>
               </div>
             </div>
           </div>
         )}
 
         {/* Mini Map */}
-        {editorSettings.showMiniMap && activeFile && (
+        {!isReading && editorSettings.showMiniMap && activeFile && !prose && (
           <div className={`hidden lg:block w-20 flex-shrink-0 border-l overflow-hidden ${theme === 'dark' ? 'bg-gray-900/30 border-gray-700/50' : 'bg-gray-50 border-gray-200'
             }`}>
             <div className="p-2 text-xs opacity-50 whitespace-pre font-mono" style={{ fontSize: '2px', lineHeight: '3px' }}>
@@ -1274,8 +1113,10 @@ const NotepadApp: React.FC = () => {
         )}
       </div>
 
+      </div>
+
       {/* Status Bar */}
-      <footer className={`border-t px-4 py-2 flex items-center justify-between text-sm backdrop-blur-xl ${theme === 'dark'
+      {activeFile && <footer className={`stiya-notes__status border-t px-3 py-2 flex items-center justify-between text-xs backdrop-blur-xl ${theme === 'dark'
           ? 'bg-gray-900/95 border-gray-700/50 text-gray-400'
           : 'bg-white/95 border-gray-200/50 text-gray-600'
         }`}>
@@ -1287,16 +1128,7 @@ const NotepadApp: React.FC = () => {
                 <span className="font-medium">{activeFile.fileType.toUpperCase()}</span>
               </div>
 
-              <div className="hidden sm:block">
-                {activeFile.lastModified.toLocaleString()}
-              </div>
-
-              {activeFile.isUnsaved && (
-                <div className="flex items-center space-x-1 text-orange-500">
-                  <WarningIcon size={14} weight="bold" />
-                  <span className="font-medium">Unsaved</span>
-                </div>
-              )}
+              <span role="status" className="whitespace-nowrap">{storageError ? 'Could not save locally' : 'Saved on this device'}</span>
             </>
           )}
         </div>
@@ -1305,24 +1137,27 @@ const NotepadApp: React.FC = () => {
           <div className="hidden sm:block">
             <span className="text-gray-500">Words:</span> {activeFile?.wordCount || 0}
           </div>
-          <div className="hidden sm:block">
+          <div className="stiya-notes__secondary-stat">
             <span className="text-gray-500">Chars:</span> {activeFile?.charCount || 0}
           </div>
-          <div>
+          {!isReading && !prose && <div>
             <span className="text-gray-500">Ln:</span> {cursorPosition.line}, <span className="text-gray-500">Col:</span> {cursorPosition.column}
-          </div>
+          </div>}
 
-          {undoStack.length > 0 && (
-            <div className="hidden md:block">
+          {!isReading && undoStack.length > 0 && (
+            <div className="stiya-notes__secondary-stat">
               <span className="text-gray-500">Undo:</span> {undoStack.length}
             </div>
           )}
         </div>
-      </footer>
+      </footer>}
+          </div>
+        </div>
+      </div>
 
       {/* Keyboard Shortcuts Modal */}
       {showShortcuts && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
+        <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-200">
           <div className={`max-w-2xl w-full rounded-2xl shadow-2xl ${theme === 'dark' ? 'bg-gray-800' : 'bg-white'
             }`}>
             <div className="flex items-center justify-between p-6 border-b border-gray-700">
@@ -1343,7 +1178,7 @@ const NotepadApp: React.FC = () => {
                 {[
                   { keys: 'Ctrl + N', description: 'New File' },
                   { keys: 'Ctrl + O', description: 'Open File' },
-                  { keys: 'Ctrl + S', description: 'Save File' },
+                  { keys: 'Ctrl + S', description: 'Export note' },
                   { keys: 'Ctrl + F', description: 'Find' },
                   { keys: 'Ctrl + H', description: 'Find & Replace' },
                   { keys: 'Ctrl + Z', description: 'Undo' },
@@ -1368,45 +1203,24 @@ const NotepadApp: React.FC = () => {
       )}
 
       {/* Context Menu for File Tabs */}
-      {contextMenu && (
-        <>
-          <div className="fixed inset-0 z-50" onClick={() => setContextMenu(null)} />
-          <div
-            className="fixed z-50 w-56 rounded-xl shadow-2xl border py-2 animate-in zoom-in-95 duration-150"
-            style={{
-              left: `${Math.min(contextMenu.x, window.innerWidth - 240)}px`,
-              top: `${Math.min(contextMenu.y, window.innerHeight - 300)}px`,
-              background: theme === 'dark' ? '#1f2937' : '#ffffff',
-              borderColor: theme === 'dark' ? '#374151' : '#e5e7eb'
-            }}
-          >
-            <button className="w-full flex items-center space-x-3 px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left">
-              <FloppyDiskIcon size={18} />
-              <span>Save</span>
-            </button>
-            <button className="w-full flex items-center space-x-3 px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left">
-              <CopySimpleIcon size={18} />
-              <span>Duplicate</span>
-            </button>
-            <button className="w-full flex items-center space-x-3 px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-left">
-              <PencilSimpleIcon size={18} />
-              <span>Rename</span>
-            </button>
-            <div className="border-t my-1" />
-            <button
-              className="w-full flex items-center space-x-3 px-4 py-2.5 hover:bg-red-500/20 text-red-500 transition-colors text-left"
-              onClick={() => {
-                closeFile(contextMenu.fileId);
-                setContextMenu(null);
-              }}
-            >
-              <TrashSimpleIcon size={18} />
-              <span>Close</span>
-            </button>
+      {contextMenu && (() => {
+        const note = files.find(file => file.id === contextMenu.fileId);
+        if (!note) return null;
+        const actions = [
+          { label: 'Export', run: () => saveFile(note) },
+          { label: 'Duplicate', run: () => duplicate(note) },
+          { label: 'Rename', run: () => setRenaming({ id: note.id, name: note.name }) },
+          { label: 'Organize', run: () => openOrganization(note) },
+          { label: note.isFavorite ? 'Remove from favorites' : 'Add to favorites', run: () => toggleFavorite(note.id) },
+          { label: 'Move to Deleted', run: () => moveToDeleted(note.id) },
+        ];
+        return <>
+          <div className="absolute inset-0 z-40" onClick={() => setContextMenu(null)} />
+          <div className="stiya-notes__menu" style={{ left: contextMenu.x, top: contextMenu.y }}>
+            {actions.map(action => <button key={action.label} type="button" onClick={() => { setContextMenu(null); action.run(); }}>{action.label}</button>)}
           </div>
-        </>
-      )}
-
+        </>;
+      })()}
       {/* Hidden file input */}
       <input
         ref={fileInputRef}

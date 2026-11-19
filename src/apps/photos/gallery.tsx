@@ -3,6 +3,7 @@ import {
   CameraIcon,
   MagnifyingGlassIcon,
   SquaresFourIcon,
+  SquareIcon,
   ListBulletsIcon,
   HeartIcon,
   ShareNetworkIcon,
@@ -22,7 +23,6 @@ import {
   FolderOpenIcon,
   InfoIcon,
   CheckIcon,
-  WarningIcon,
   DotsThreeIcon,
   EyeIcon,
   SelectionAllIcon,
@@ -34,6 +34,8 @@ import {
   HeartStraightIcon,
   FolderSimpleIcon,
 } from '@phosphor-icons/react';
+
+import { MediaHeader, MediaToast } from '../media/MediaUI';
 
 interface Photo {
   id: string;
@@ -78,10 +80,213 @@ interface EditFilters {
   vignette: number;
 }
 
-const PhotosApp: React.FC = () => {
+const sampleAlbums: Album[] = [
+  {
+    id: '1',
+    name: 'Vacation 2024',
+    description: 'Summer adventures around the world',
+    photoCount: 15,
+    createdDate: new Date('2024-06-15'),
+    lastModified: new Date('2024-07-20'),
+    coverPhoto: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=200&fit=crop',
+    color: 'blue',
+    isShared: true
+  },
+  {
+    id: '2',
+    name: 'Family Memories',
+    description: 'Precious moments with loved ones',
+    photoCount: 28,
+    createdDate: new Date('2024-03-10'),
+    lastModified: new Date('2024-06-28'),
+    coverPhoto: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?w=300&h=200&fit=crop',
+    color: 'pink',
+    isShared: false
+  },
+  {
+    id: '3',
+    name: 'Nature Photography',
+    description: 'Capturing the beauty of nature',
+    photoCount: 42,
+    createdDate: new Date('2024-01-20'),
+    lastModified: new Date('2024-07-15'),
+    coverPhoto: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=300&h=200&fit=crop',
+    color: 'green',
+    isShared: true
+  },
+  {
+    id: '4',
+    name: 'City Explorations',
+    description: 'Urban adventures and street photography',
+    photoCount: 20,
+    createdDate: new Date('2024-05-01'),
+    lastModified: new Date('2024-07-10'),
+    coverPhoto: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=300&h=200&fit=crop',
+    color: 'purple',
+    isShared: false
+  }
+];
+
+const samplePhotos: Photo[] = [
+  {
+    id: '1',
+    url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop',
+    name: 'Mountain Sunset',
+    date: new Date('2024-07-15'),
+    size: 2048576,
+    location: 'Rocky Mountains, CO',
+    tags: ['nature', 'sunset', 'mountains'],
+    isFavorite: true,
+    album: 'Vacation 2024',
+    description: 'Breathtaking sunset over the Rocky Mountains',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'Sony A7III',
+    aperture: 'f/2.8',
+    exposure: '1/250',
+    iso: 100
+  },
+  {
+    id: '2',
+    url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=300&fit=crop',
+    name: 'Forest Path',
+    date: new Date('2024-07-10'),
+    size: 1536000,
+    location: 'Yellowstone National Park',
+    tags: ['nature', 'forest', 'hiking'],
+    isFavorite: false,
+    album: 'Nature Photography',
+    description: 'Peaceful forest trail in Yellowstone',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'Canon EOS R5',
+    aperture: 'f/4.0',
+    exposure: '1/125',
+    iso: 200
+  },
+  {
+    id: '3',
+    url: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?w=400&h=300&fit=crop',
+    name: 'Happy Family',
+    date: new Date('2024-06-20'),
+    size: 1843200,
+    location: 'Home',
+    tags: ['family', 'portrait', 'happiness'],
+    isFavorite: true,
+    album: 'Family Memories',
+    description: 'Beautiful family portrait session',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'iPhone 14 Pro',
+    aperture: 'f/1.78',
+    exposure: '1/120',
+    iso: 80
+  },
+  {
+    id: '4',
+    url: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop',
+    name: 'Lake Reflection',
+    date: new Date('2024-05-30'),
+    size: 2304000,
+    location: 'Lake Tahoe, CA',
+    tags: ['nature', 'water', 'reflection'],
+    isFavorite: false,
+    album: 'Vacation 2024',
+    description: 'Perfect mirror reflection on Lake Tahoe',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'Nikon Z7',
+    aperture: 'f/8.0',
+    exposure: '1/500',
+    iso: 64
+  },
+  {
+    id: '5',
+    url: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=400&h=300&fit=crop',
+    name: 'Desert Dunes',
+    date: new Date('2024-04-15'),
+    size: 1920000,
+    location: 'Sahara Desert',
+    tags: ['desert', 'landscape', 'sand'],
+    isFavorite: false,
+    album: 'Nature Photography',
+    description: 'Endless sand dunes in the Sahara',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'Fujifilm X-T4',
+    aperture: 'f/5.6',
+    exposure: '1/1000',
+    iso: 400
+  },
+  {
+    id: '6',
+    url: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=400&h=300&fit=crop',
+    name: 'Ocean Waves',
+    date: new Date('2024-03-25'),
+    size: 2150400,
+    location: 'Malibu Beach, CA',
+    tags: ['ocean', 'waves', 'beach'],
+    isFavorite: true,
+    album: 'Vacation 2024',
+    description: 'Dramatic ocean waves at sunset',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'Sony A7III',
+    aperture: 'f/11',
+    exposure: '1/250',
+    iso: 100
+  },
+  {
+    id: '7',
+    url: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=400&h=300&fit=crop',
+    name: 'City Skyline',
+    date: new Date('2024-08-01'),
+    size: 1890000,
+    location: 'New York City, NY',
+    tags: ['city', 'skyline', 'urban'],
+    isFavorite: false,
+    album: 'City Explorations',
+    description: 'Manhattan skyline at blue hour',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'Canon EOS R5',
+    aperture: 'f/8.0',
+    exposure: '30s',
+    iso: 100
+  },
+  {
+    id: '8',
+    url: 'https://images.unsplash.com/photo-1496449903678-68ddcb189a24?w=1200&h=800&fit=crop',
+    thumbnail: 'https://images.unsplash.com/photo-1496449903678-68ddcb189a24?w=400&h=300&fit=crop',
+    name: 'Coffee Art',
+    date: new Date('2024-08-05'),
+    size: 1200000,
+    location: 'Local Coffee Shop',
+    tags: ['coffee', 'art', 'lifestyle'],
+    isFavorite: true,
+    album: 'City Explorations',
+    description: 'Beautiful latte art at local café',
+    resolution: { width: 1200, height: 800 },
+    format: 'JPEG',
+    camera: 'iPhone 14 Pro',
+    aperture: 'f/1.78',
+    exposure: '1/60',
+    iso: 125
+  }
+];
+
+
+const PhotosApp: React.FC<{ initialFile?: File }> = ({ initialFile }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [albums, setAlbums] = useState<Album[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>(() => samplePhotos);
+  const [albums, setAlbums] = useState<Album[]>(() => sampleAlbums);
   const [currentView, setCurrentView] = useState<'photos' | 'albums' | 'favorites' | 'recent'>('photos');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
@@ -92,7 +297,6 @@ const PhotosApp: React.FC = () => {
   const [showCreateAlbum, setShowCreateAlbum] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [currentPhotoIndex, setCurrentPhotoIndex] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [editFilters, setEditFilters] = useState<EditFilters>({
     brightness: 100,
@@ -109,218 +313,35 @@ const PhotosApp: React.FC = () => {
   const [sortBy, setSortBy] = useState<'date' | 'name' | 'size' | 'favorites'>('date');
   const [filterTag, setFilterTag] = useState<string>('all');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [showNotifications, setShowNotifications] = useState(true);
   const [notification, setNotification] = useState<{ type: 'success' | 'error' | 'info'; message: string } | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; photoId: string } | null>(null);
 
-  // Sample data initialization with more variety
+
+
+  const showNotification = useCallback((type: 'success' | 'error' | 'info', message: string) => setNotification({ type, message }), []);
+
   useEffect(() => {
-    const sampleAlbums: Album[] = [
-      {
-        id: '1',
-        name: 'Vacation 2024',
-        description: 'Summer adventures around the world',
-        photoCount: 15,
-        createdDate: new Date('2024-06-15'),
-        lastModified: new Date('2024-07-20'),
-        coverPhoto: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=300&h=200&fit=crop',
-        color: 'blue',
-        isShared: true
-      },
-      {
-        id: '2',
-        name: 'Family Memories',
-        description: 'Precious moments with loved ones',
-        photoCount: 28,
-        createdDate: new Date('2024-03-10'),
-        lastModified: new Date('2024-06-28'),
-        coverPhoto: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?w=300&h=200&fit=crop',
-        color: 'pink',
-        isShared: false
-      },
-      {
-        id: '3',
-        name: 'Nature Photography',
-        description: 'Capturing the beauty of nature',
-        photoCount: 42,
-        createdDate: new Date('2024-01-20'),
-        lastModified: new Date('2024-07-15'),
-        coverPhoto: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=300&h=200&fit=crop',
-        color: 'green',
-        isShared: true
-      },
-      {
-        id: '4',
-        name: 'City Explorations',
-        description: 'Urban adventures and street photography',
-        photoCount: 20,
-        createdDate: new Date('2024-05-01'),
-        lastModified: new Date('2024-07-10'),
-        coverPhoto: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=300&h=200&fit=crop',
-        color: 'purple',
-        isShared: false
-      }
-    ];
+    if (!notification) return;
+    const timeout = window.setTimeout(() => setNotification(null), 4500);
+    return () => window.clearTimeout(timeout);
+  }, [notification]);
 
-    const samplePhotos: Photo[] = [
-      {
-        id: '1',
-        url: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop',
-        name: 'Mountain Sunset',
-        date: new Date('2024-07-15'),
-        size: 2048576,
-        location: 'Rocky Mountains, CO',
-        tags: ['nature', 'sunset', 'mountains'],
-        isFavorite: true,
-        album: 'Vacation 2024',
-        description: 'Breathtaking sunset over the Rocky Mountains',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'Sony A7III',
-        aperture: 'f/2.8',
-        exposure: '1/250',
-        iso: 100
-      },
-      {
-        id: '2',
-        url: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=300&fit=crop',
-        name: 'Forest Path',
-        date: new Date('2024-07-10'),
-        size: 1536000,
-        location: 'Yellowstone National Park',
-        tags: ['nature', 'forest', 'hiking'],
-        isFavorite: false,
-        album: 'Nature Photography',
-        description: 'Peaceful forest trail in Yellowstone',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'Canon EOS R5',
-        aperture: 'f/4.0',
-        exposure: '1/125',
-        iso: 200
-      },
-      {
-        id: '3',
-        url: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1511895426328-dc8714191300?w=400&h=300&fit=crop',
-        name: 'Happy Family',
-        date: new Date('2024-06-20'),
-        size: 1843200,
-        location: 'Home',
-        tags: ['family', 'portrait', 'happiness'],
-        isFavorite: true,
-        album: 'Family Memories',
-        description: 'Beautiful family portrait session',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'iPhone 14 Pro',
-        aperture: 'f/1.78',
-        exposure: '1/120',
-        iso: 80
-      },
-      {
-        id: '4',
-        url: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop',
-        name: 'Lake Reflection',
-        date: new Date('2024-05-30'),
-        size: 2304000,
-        location: 'Lake Tahoe, CA',
-        tags: ['nature', 'water', 'reflection'],
-        isFavorite: false,
-        album: 'Vacation 2024',
-        description: 'Perfect mirror reflection on Lake Tahoe',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'Nikon Z7',
-        aperture: 'f/8.0',
-        exposure: '1/500',
-        iso: 64
-      },
-      {
-        id: '5',
-        url: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=400&h=300&fit=crop',
-        name: 'Desert Dunes',
-        date: new Date('2024-04-15'),
-        size: 1920000,
-        location: 'Sahara Desert',
-        tags: ['desert', 'landscape', 'sand'],
-        isFavorite: false,
-        album: 'Nature Photography',
-        description: 'Endless sand dunes in the Sahara',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'Fujifilm X-T4',
-        aperture: 'f/5.6',
-        exposure: '1/1000',
-        iso: 400
-      },
-      {
-        id: '6',
-        url: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=400&h=300&fit=crop',
-        name: 'Ocean Waves',
-        date: new Date('2024-03-25'),
-        size: 2150400,
-        location: 'Malibu Beach, CA',
-        tags: ['ocean', 'waves', 'beach'],
-        isFavorite: true,
-        album: 'Vacation 2024',
-        description: 'Dramatic ocean waves at sunset',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'Sony A7III',
-        aperture: 'f/11',
-        exposure: '1/250',
-        iso: 100
-      },
-      {
-        id: '7',
-        url: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=400&h=300&fit=crop',
-        name: 'City Skyline',
-        date: new Date('2024-08-01'),
-        size: 1890000,
-        location: 'New York City, NY',
-        tags: ['city', 'skyline', 'urban'],
-        isFavorite: false,
-        album: 'City Explorations',
-        description: 'Manhattan skyline at blue hour',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'Canon EOS R5',
-        aperture: 'f/8.0',
-        exposure: '30s',
-        iso: 100
-      },
-      {
-        id: '8',
-        url: 'https://images.unsplash.com/photo-1496449903678-68ddcb189a24?w=1200&h=800&fit=crop',
-        thumbnail: 'https://images.unsplash.com/photo-1496449903678-68ddcb189a24?w=400&h=300&fit=crop',
-        name: 'Coffee Art',
-        date: new Date('2024-08-05'),
-        size: 1200000,
-        location: 'Local Coffee Shop',
-        tags: ['coffee', 'art', 'lifestyle'],
-        isFavorite: true,
-        album: 'City Explorations',
-        description: 'Beautiful latte art at local café',
-        resolution: { width: 1200, height: 800 },
-        format: 'JPEG',
-        camera: 'iPhone 14 Pro',
-        aperture: 'f/1.78',
-        exposure: '1/60',
-        iso: 125
-      }
-    ];
-
-    setPhotos(samplePhotos);
-    setAlbums(sampleAlbums);
-  }, []);
+  useEffect(() => {
+    if (!initialFile) return;
+    const url = URL.createObjectURL(initialFile);
+    const frame = requestAnimationFrame(() => {
+      const photo: Photo = {
+        id: url, url, thumbnail: url, name: initialFile.name.replace(/\.[^/.]+$/, ''),
+        date: new Date(), size: initialFile.size, tags: [], isFavorite: false,
+        format: initialFile.name.split('.').at(-1)?.toUpperCase() ?? 'IMAGE',
+      };
+      setPhotos(items => [photo, ...items]);
+      setSelectedPhoto(photo);
+      setCurrentPhotoIndex(0);
+      setShowPhotoViewer(true);
+    });
+    return () => { cancelAnimationFrame(frame); URL.revokeObjectURL(url); };
+  }, [initialFile]);
 
   const filteredPhotos = photos.filter(photo => {
     if (currentView === 'favorites' && !photo.isFavorite) return false;
@@ -383,7 +404,7 @@ const PhotosApp: React.FC = () => {
       fileInputRef.current.value = '';
     }
     showNotification('success', 'Photos uploaded successfully');
-  }, []);
+  }, [showNotification]);
 
   const toggleFavorite = useCallback((photoId: string) => {
     setPhotos(prev => prev.map(photo => 
@@ -399,7 +420,7 @@ const PhotosApp: React.FC = () => {
       setSelectedPhotos(new Set());
       showNotification('success', `${selectedPhotos.size} photo(s) deleted`);
     }
-  }, [selectedPhotos]);
+  }, [selectedPhotos, showNotification]);
 
   const selectAllPhotos = useCallback(() => {
     const allFilteredIds = new Set(filteredPhotos.map(p => p.id));
@@ -414,7 +435,7 @@ const PhotosApp: React.FC = () => {
     link.click();
     document.body.removeChild(link);
     showNotification('success', 'Photo downloaded');
-  }, []);
+  }, [showNotification]);
 
   const openPhotoViewer = useCallback((photo: Photo) => {
     const index = filteredPhotos.findIndex(p => p.id === photo.id);
@@ -434,6 +455,19 @@ const PhotosApp: React.FC = () => {
     setSelectedPhoto(filteredPhotos[newIndex]);
     setZoomLevel(1);
   }, [currentPhotoIndex, filteredPhotos]);
+
+  const resetFilters = useCallback(() => {
+    setEditFilters({
+      brightness: 100,
+      contrast: 100,
+      saturation: 100,
+      blur: 0,
+      sepia: 0,
+      hue: 0,
+      opacity: 100,
+      vignette: 0
+    });
+  }, []);
 
   const applyFilters = useCallback(() => {
     if (!selectedPhoto) return;
@@ -485,20 +519,7 @@ const PhotosApp: React.FC = () => {
     setShowEditModal(false);
     resetFilters();
     showNotification('success', 'Filters applied successfully');
-  }, [selectedPhoto, editFilters]);
-
-  const resetFilters = useCallback(() => {
-    setEditFilters({
-      brightness: 100,
-      contrast: 100,
-      saturation: 100,
-      blur: 0,
-      sepia: 0,
-      hue: 0,
-      opacity: 100,
-      vignette: 0
-    });
-  }, []);
+  }, [selectedPhoto, editFilters, resetFilters, showNotification]);
 
   const createAlbum = useCallback(() => {
     if (!newAlbumName.trim()) return;
@@ -529,12 +550,7 @@ const PhotosApp: React.FC = () => {
     setShowCreateAlbum(false);
     setSelectedPhotos(new Set());
     showNotification('success', 'Album created successfully');
-  }, [newAlbumName, newAlbumDescription, selectedPhotos]);
-
-  const showNotification = (type: 'success' | 'error' | 'info', message: string) => {
-    setNotification({ type, message });
-    setTimeout(() => setNotification(null), 3000);
-  };
+  }, [newAlbumName, newAlbumDescription, selectedPhotos, showNotification]);
 
   const formatFileSize = (bytes: number) => {
     if (bytes === 0) return '0 B';
@@ -554,279 +570,97 @@ const PhotosApp: React.FC = () => {
     });
   };
 
-  const getAlbumColor = (color?: string) => {
-    switch (color) {
-      case 'blue': return 'bg-blue-500';
-      case 'green': return 'bg-green-500';
-      case 'purple': return 'bg-purple-500';
-      case 'pink': return 'bg-pink-500';
-      case 'orange': return 'bg-orange-500';
-      default: return 'bg-gray-500';
-    }
-  };
-
   return (
-    <div className={`min-h-screen ${theme === 'dark' ? 'bg-gray-900 text-white' : 'bg-gray-50 text-gray-900'}`}>
-      {/* Notification Toast */}
-      {notification && (
-        <div className="fixed top-4 right-4 z-50 animate-in slide-in-from-right-full duration-300">
-          <div className={`flex items-center space-x-3 px-5 py-3 rounded-xl shadow-2xl border ${
-            notification.type === 'success' 
-              ? 'bg-green-500 text-white border-green-400' 
-              : notification.type === 'error'
-                ? 'bg-red-500 text-white border-red-400'
-                : 'bg-blue-500 text-white border-blue-400'
-          }`}>
-            {notification.type === 'success' && <CheckIcon size={20} weight="bold" />}
-            {notification.type === 'error' && <WarningIcon size={20} weight="bold" />}
-            {notification.type === 'info' && <InfoIcon size={20} weight="bold" />}
-            <span className="font-medium">{notification.message}</span>
-            <button
-              onClick={() => setNotification(null)}
-              className="ml-2 p-1 hover:bg-white/20 rounded-lg transition-colors"
-            >
-              <XIcon size={16} weight="bold" />
-            </button>
-          </div>
-        </div>
-      )}
+    <div className="stiya-media stiya-gallery" data-theme={theme} role="region" aria-label="Stiya Gallery">
+      {notification && <MediaToast notice={notification} dismiss={() => setNotification(null)} />}
 
-      {/* Header */}
-      <header className={`backdrop-blur-xl border-b ${
-        theme === 'dark' 
-          ? 'bg-gray-800/95 border-gray-700/50' 
-          : 'bg-white/95 border-gray-200/50'
-      }`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            {/* Logo */}
-            <div className="flex items-center space-x-3">
-              <div className={`p-2 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600`}>
-                <CameraIcon size={24} className="text-white" weight="fill" />
-              </div>
-              <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                Photos
-              </h1>
-            </div>
+      <MediaHeader title="Gallery" icon={CameraIcon} actions={<>
+        <button type="button" className="stiya-media__icon" aria-label={theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
+          title={theme === 'dark' ? 'Light appearance' : 'Dark appearance'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+          {theme === 'dark' ? <SunIcon size={18} /> : <MoonIcon size={18} />}
+        </button>
+        <button type="button" className="stiya-media__button stiya-media__primary" onClick={() => fileInputRef.current?.click()}>
+          <UploadSimpleIcon size={17} aria-hidden /> Import photos
+        </button>
+      </>}>
+        <nav className="stiya-media__nav" aria-label="Gallery views">
+          {([
+            { key: 'photos', label: 'Photos', icon: ImagesIcon },
+            { key: 'albums', label: 'Albums', icon: FolderOpenIcon },
+            { key: 'favorites', label: 'Favorites', icon: HeartStraightIcon },
+            { key: 'recent', label: 'Recent', icon: ClockCounterClockwiseIcon },
+          ] as const).map(({ key, label, icon: Icon }) => <button type="button" key={key} aria-current={currentView === key ? 'page' : undefined}
+            onClick={() => { setCurrentView(key); setSelectedPhotos(new Set()); }}>
+            <Icon size={17} aria-hidden /> {label}
+          </button>)}
+        </nav>
+      </MediaHeader>
+      <input ref={fileInputRef} type="file" multiple accept="image/*" onChange={handleFileUpload} className="hidden" />
 
-            {/* Navigation */}
-            <nav className="hidden md:flex items-center space-x-1">
-              {[
-                { key: 'photos', label: 'Photos', icon: ImagesIcon },
-                { key: 'albums', label: 'Albums', icon: FolderOpenIcon },
-                { key: 'favorites', label: 'Favorites', icon: HeartStraightIcon },
-                { key: 'recent', label: 'Recent', icon: ClockCounterClockwiseIcon }
-              ].map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  onClick={() => {
-                    setCurrentView(key as any);
-                    setSelectedPhotos(new Set());
-                  }}
-                  className={`flex items-center space-x-2 px-4 py-2 rounded-xl transition-all duration-200 ${
-                    currentView === key
-                      ? 'bg-blue-600 text-white shadow-lg'
-                      : theme === 'dark'
-                        ? 'text-gray-400 hover:bg-gray-700/50 hover:text-white'
-                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
-                  }`}
-                >
-                  <Icon size={18} weight={currentView === key ? 'fill' : 'regular'} />
-                  <span className="font-medium">{label}</span>
-                </button>
-              ))}
-            </nav>
-
-            {/* Right Controls */}
-            <div className="flex items-center space-x-3">
-              <button
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                className={`p-2 rounded-xl transition-colors ${
-                  theme === 'dark' ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
-                }`}
-              >
-                {theme === 'dark' ? <SunIcon size={20} /> : <MoonIcon size={20} />}
-              </button>
-              
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all duration-200 shadow-lg hover:shadow-xl"
-              >
-                <UploadSimpleIcon size={18} weight="bold" />
-                <span className="hidden sm:inline font-medium">Upload</span>
-              </button>
-            </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept="image/*"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </div>
-        </div>
-      </header>
-
-      {/* Toolbar */}
       {currentView !== 'albums' && (
-        <div className={`border-b backdrop-blur-sm ${
-          theme === 'dark' ? 'bg-gray-800/50 border-gray-700/50' : 'bg-white/50 border-gray-200/50'
-        }`}>
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between py-4">
-              {/* Search */}
-              <div className="relative flex-1 max-w-md">
-                <MagnifyingGlassIcon size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search photos..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className={`w-full pl-10 pr-4 py-2.5 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all ${
-                    theme === 'dark'
-                      ? 'bg-gray-700/50 border-gray-600 text-white placeholder-gray-400'
-                      : 'bg-white border-gray-300 text-gray-900 placeholder-gray-500'
-                  }`}
-                />
-              </div>
-
-              {/* Controls */}
-              <div className="flex items-center space-x-3 ml-6">
-                {/* Tag Filter */}
-                <select
-                  value={filterTag}
-                  onChange={(e) => setFilterTag(e.target.value)}
-                  className={`px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all ${
-                    theme === 'dark'
-                      ? 'bg-gray-700/50 border-gray-600 text-white'
-                      : 'bg-white border-gray-300 text-gray-900'
-                  }`}
-                >
-                  {allTags.map(tag => (
-                    <option key={tag} value={tag}>
-                      {tag === 'all' ? 'All Tags' : tag}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Sort */}
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  className={`px-3 py-2 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all ${
-                    theme === 'dark'
-                      ? 'bg-gray-700/50 border-gray-600 text-white'
-                      : 'bg-white border-gray-300 text-gray-900'
-                  }`}
-                >
-                  <option value="date">Sort by Date</option>
-                  <option value="name">Sort by Name</option>
-                  <option value="size">Sort by Size</option>
-                  <option value="favorites">Sort by Favorites</option>
-                </select>
-
-                {/* View Mode */}
-                <div className={`flex border-2 rounded-xl overflow-hidden ${
-                  theme === 'dark' ? 'border-gray-600' : 'border-gray-300'
-                }`}>
-                  <button
-                    onClick={() => setViewMode('grid')}
-                    className={`p-2.5 transition-colors ${
-                      viewMode === 'grid'
-                        ? 'bg-blue-600 text-white'
-                        : theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <SquaresFourIcon size={18} weight={viewMode === 'grid' ? 'fill' : 'regular'} />
-                  </button>
-                  <button
-                    onClick={() => setViewMode('list')}
-                    className={`p-2.5 transition-colors ${
-                      viewMode === 'list'
-                        ? 'bg-blue-600 text-white'
-                        : theme === 'dark' ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <ListBulletsIcon size={18} weight={viewMode === 'list' ? 'fill' : 'regular'} />
-                  </button>
-                </div>
-
-                {/* Selection Controls */}
-                <button
-                  onClick={selectAllPhotos}
-                  className={`p-2 rounded-xl transition-colors ${
-                    theme === 'dark' ? 'hover:bg-gray-700 text-gray-400' : 'hover:bg-gray-100 text-gray-600'
-                  }`}
-                  title="Select All"
-                >
-                  <SelectionAllIcon size={18} />
-                </button>
-
-                {selectedPhotos.size > 0 && (
-                  <>
-                    <button
-                      onClick={() => setShowCreateAlbum(true)}
-                      className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 transition-colors"
-                    >
-                      <FolderPlusIcon size={18} />
-                      <span className="hidden sm:inline">Add to Album</span>
-                    </button>
-                    
-                    <button
-                      onClick={deletePhotos}
-                      className="flex items-center space-x-2 px-4 py-2 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors"
-                    >
-                      <TrashIcon size={18} />
-                      <span className="hidden sm:inline">Delete ({selectedPhotos.size})</span>
-                    </button>
-                  </>
-                )}
-              </div>
+        <div className="stiya-media__toolbar">
+          <div className="stiya-media__search">
+            <MagnifyingGlassIcon size={17} aria-hidden />
+            <input type="search" className="stiya-media__field" aria-label="Search photos" placeholder="Search photos" value={searchQuery}
+              onChange={event => setSearchQuery(event.target.value)} />
+          </div>
+          <div className="stiya-media__filters">
+            <select aria-label="Filter by tag" className="stiya-media__field" value={filterTag} onChange={event => setFilterTag(event.target.value)}>
+              {allTags.map(tag => <option key={tag} value={tag}>{tag === 'all' ? 'All tags' : tag}</option>)}
+            </select>
+            <select aria-label="Sort photos" className="stiya-media__field" value={sortBy} onChange={event => setSortBy(event.target.value as typeof sortBy)}>
+              <option value="date">Date</option><option value="name">Name</option><option value="size">Size</option><option value="favorites">Favorites</option>
+            </select>
+            <div className="stiya-media__group" role="group" aria-label="Photo layout">
+              <button type="button" className="stiya-media__icon" aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}><SquaresFourIcon size={18} aria-hidden /></button>
+              <button type="button" className="stiya-media__icon" aria-label="List view" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><ListBulletsIcon size={18} aria-hidden /></button>
+              <button type="button" className="stiya-media__icon" aria-label="Select all photos" title="Select all photos" disabled={!filteredPhotos.length} onClick={selectAllPhotos}><SelectionAllIcon size={18} aria-hidden /></button>
             </div>
+            {selectedPhotos.size > 0 && <>
+              <button type="button" className="stiya-media__button" onClick={() => setShowCreateAlbum(true)}><FolderPlusIcon size={17} aria-hidden /> Add to album</button>
+              <button type="button" className="stiya-media__button stiya-media__danger" onClick={deletePhotos}><TrashIcon size={17} aria-hidden /> Delete ({selectedPhotos.size})</button>
+            </>}
           </div>
         </div>
       )}
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="stiya-media__scroll stiya-media__content">
         {currentView === 'albums' ? (
           /* Albums View */
           <div>
-            <div className="flex items-center justify-between mb-8">
+            <div className="stiya-media__section-heading">
               <div>
-                <h2 className="text-3xl font-bold mb-2">Albums</h2>
+                <h2 >Albums</h2>
                 <p className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                   {albums.length} albums
                 </p>
               </div>
               <button
                 onClick={() => setShowCreateAlbum(true)}
-                className="flex items-center space-x-2 px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all duration-200 shadow-lg hover:shadow-xl"
+                className="stiya-media__button stiya-media__primary"
               >
                 <PlusIcon size={20} weight="bold" />
                 <span className="font-medium">New Album</span>
               </button>
             </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <div className="stiya-gallery__albums">
               {albums.map((album) => (
                 <div
                   key={album.id}
-                  className={`group rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 cursor-pointer transform hover:-translate-y-1 ${
-                    theme === 'dark' ? 'bg-gray-800' : 'bg-white'
-                  }`}
+                  className="stiya-media__card overflow-hidden"
                 >
                   <div className="aspect-video relative overflow-hidden">
                     {album.coverPhoto ? (
                       <img 
                         src={album.coverPhoto} 
                         alt={album.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                        className="w-full h-full object-cover" loading="lazy" draggable={false}
                       />
                     ) : (
-                      <div className={`w-full h-full flex items-center justify-center ${getAlbumColor(album.color)}`}>
-                        <FolderSimpleIcon size={48} className="text-white/50" weight="fill" />
+                      <div className="w-full h-full flex items-center justify-center stiya-gallery__album-placeholder">
+                        <FolderSimpleIcon size={48} className="text-white/75" weight="fill" />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
@@ -861,7 +695,7 @@ const PhotosApp: React.FC = () => {
               {/* Create Album Card */}
               <button
                 onClick={() => setShowCreateAlbum(true)}
-                className={`flex flex-col items-center justify-center aspect-video rounded-2xl border-2 border-dashed transition-all duration-300 hover:border-blue-500 hover:shadow-lg ${
+                className={`flex flex-col items-center justify-center aspect-video rounded-2xl border-2 border-dashed transition-all duration-300 hover:border-gray-500 hover:shadow-lg ${
                   theme === 'dark'
                     ? 'border-gray-700 bg-gray-800/50'
                     : 'border-gray-300 bg-gray-50'
@@ -877,8 +711,8 @@ const PhotosApp: React.FC = () => {
         ) : (
           /* Photos View */
           <div>
-            <div className="mb-8">
-              <h2 className="text-3xl font-bold mb-2">
+            <div className="stiya-media__section-heading stiya-gallery__section-title">
+              <h2>
                 {currentView === 'favorites' ? 'Favorite Photos' : currentView === 'recent' ? 'Recent Photos' : 'All Photos'}
               </h2>
               <p className={`${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
@@ -888,10 +722,8 @@ const PhotosApp: React.FC = () => {
             </div>
 
             {filteredPhotos.length === 0 ? (
-              <div className={`text-center py-20 rounded-2xl ${
-                theme === 'dark' ? 'bg-gray-800/50' : 'bg-white'
-              }`}>
-                <ImagesIcon size={64} className={`mx-auto mb-6 ${theme === 'dark' ? 'text-gray-600' : 'text-gray-300'}`} />
+              <div className="stiya-media__empty stiya-media__card">
+                <ImagesIcon size={32} aria-hidden />
                 <h3 className="text-xl font-semibold mb-2">
                   {currentView === 'favorites' ? 'No favorite photos yet' : 'No photos found'}
                 </h3>
@@ -906,7 +738,7 @@ const PhotosApp: React.FC = () => {
                 {!searchQuery && (
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center space-x-2 px-6 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors"
+                    className="stiya-media__button stiya-media__primary"
                   >
                     <UploadSimpleIcon size={20} weight="bold" />
                     <span>Upload Photos</span>
@@ -915,14 +747,11 @@ const PhotosApp: React.FC = () => {
               </div>
             ) : viewMode === 'grid' ? (
               /* Grid View */
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4">
+              <div className="stiya-gallery__grid">
                 {filteredPhotos.map((photo) => (
                   <div
                     key={photo.id}
-                    className={`group relative cursor-pointer rounded-xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1 ${
-                      selectedPhotos.has(photo.id) ? 'ring-4 ring-blue-500 scale-105' : ''
-                    }`}
-                    onClick={() => openPhotoViewer(photo)}
+                    className="stiya-media__card stiya-gallery__item" data-selected={selectedPhotos.has(photo.id)}
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setContextMenu({ x: e.clientX, y: e.clientY, photoId: photo.id });
@@ -935,13 +764,10 @@ const PhotosApp: React.FC = () => {
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
                       />
                       
-                      {/* Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                      
+                      <button type="button" className="stiya-gallery__open" aria-label={'View ' + photo.name}
+                        onClick={() => openPhotoViewer(photo)} />
                       {/* Selection Check */}
-                      <div className={`absolute top-3 right-3 transition-all duration-200 ${
-                        selectedPhotos.has(photo.id) ? 'scale-100' : 'scale-0 group-hover:scale-100'
-                      }`}>
+                      <div className="stiya-gallery__select">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -953,20 +779,10 @@ const PhotosApp: React.FC = () => {
                             }
                             setSelectedPhotos(newSelected);
                           }}
-                          className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                            selectedPhotos.has(photo.id)
-                              ? 'bg-blue-500 text-white'
-                              : 'bg-white/80 text-gray-700 hover:bg-white'
-                          }`}
+                          type="button" className="stiya-media__icon" aria-label={'Select ' + photo.name} aria-pressed={selectedPhotos.has(photo.id)}
                         >
-                          <CheckIcon size={18} weight="bold" />
+                          {selectedPhotos.has(photo.id) ? <CheckIcon size={17} weight="bold" aria-hidden /> : <SquareIcon size={16} aria-hidden />}
                         </button>
-                      </div>
-
-                      {/* Photo Info */}
-                      <div className="absolute bottom-0 left-0 right-0 p-3 text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                        <p className="font-medium text-sm truncate">{photo.name}</p>
-                        <p className="text-xs opacity-75">{formatDate(photo.date)}</p>
                       </div>
 
                       {/* Favorite Badge */}
@@ -976,14 +792,10 @@ const PhotosApp: React.FC = () => {
                         </div>
                       )}
 
-                      {/* Album Badge */}
-                      {photo.album && (
-                        <div className="absolute bottom-3 left-3">
-                          <span className="px-2 py-1 bg-black/50 text-white text-xs rounded-full backdrop-blur-sm">
-                            {photo.album}
-                          </span>
-                        </div>
-                      )}
+                    </div>
+                    <div className="stiya-gallery__caption">
+                      <strong title={photo.name}>{photo.name}</strong>
+                      <small>{photo.album || photo.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</small>
                     </div>
                   </div>
                 ))}
@@ -994,11 +806,11 @@ const PhotosApp: React.FC = () => {
                 {filteredPhotos.map((photo) => (
                   <div
                     key={photo.id}
-                    className={`group flex items-center space-x-4 p-4 rounded-xl transition-all duration-200 cursor-pointer ${
+                    className={`stiya-media__card stiya-gallery__list-row group flex items-center gap-3 p-3 rounded-xl transition-all duration-200 cursor-pointer ${
                       selectedPhotos.has(photo.id)
-                        ? theme === 'dark' ? 'bg-blue-500/20 ring-2 ring-blue-500' : 'bg-blue-50 ring-2 ring-blue-500'
+                        ? theme === 'dark' ? 'bg-gray-1000/20 ring-2 ring-gray-400' : 'bg-gray-100 ring-2 ring-gray-400'
                         : theme === 'dark' ? 'bg-gray-800/50 hover:bg-gray-800' : 'bg-white hover:bg-gray-50'
-                    } shadow-md hover:shadow-lg`}
+                    }`}
                     onClick={() => openPhotoViewer(photo)}
                   >
                     {/* Selection Checkbox */}
@@ -1015,7 +827,7 @@ const PhotosApp: React.FC = () => {
                       }}
                       className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-colors ${
                         selectedPhotos.has(photo.id)
-                          ? 'bg-blue-500 border-blue-500 text-white'
+                          ? 'stiya-media__primary border-gray-500'
                           : theme === 'dark' ? 'border-gray-600' : 'border-gray-300'
                       }`}
                     >
@@ -1023,7 +835,7 @@ const PhotosApp: React.FC = () => {
                     </button>
 
                     {/* Thumbnail */}
-                    <div className="w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden">
+                    <div className="stiya-gallery__list-thumb flex-shrink-0 rounded-lg overflow-hidden">
                       <img
                         src={photo.thumbnail}
                         alt={photo.name}
@@ -1117,7 +929,7 @@ const PhotosApp: React.FC = () => {
 
       {/* Photo Viewer Modal */}
       {showPhotoViewer && selectedPhoto && (
-        <div className={`fixed inset-0 z-50 flex items-center justify-center ${
+        <div className={`absolute inset-0 z-50 flex items-center justify-center ${
           theme === 'dark' ? 'bg-gray-900' : 'bg-black'
         }`}>
           {/* Header */}
@@ -1140,7 +952,7 @@ const PhotosApp: React.FC = () => {
               <button
                 onClick={() => setShowInfo(!showInfo)}
                 className={`p-2 rounded-xl transition-colors backdrop-blur-sm ${
-                  showInfo ? 'bg-blue-500 text-white' : 'bg-white/10 text-white hover:bg-white/20'
+                  showInfo ? 'bg-gray-1000 text-white' : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <InfoIcon size={20} />
@@ -1293,8 +1105,8 @@ const PhotosApp: React.FC = () => {
 
       {/* Edit Modal */}
       {showEditModal && selectedPhoto && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className={`max-w-6xl w-full max-h-[90vh] rounded-2xl overflow-hidden shadow-2xl ${
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className={`max-w-6xl w-full max-h-full rounded-2xl overflow-hidden shadow-2xl ${
             theme === 'dark' ? 'bg-gray-800' : 'bg-white'
           }`}>
             <div className="flex h-full">
@@ -1326,7 +1138,7 @@ const PhotosApp: React.FC = () => {
                   </button>
                   <button
                     onClick={applyFilters}
-                    className="px-6 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors"
+                    className="px-6 py-2 stiya-media__primary rounded-xl  transition-colors"
                   >
                     Apply Filters
                   </button>
@@ -1334,12 +1146,12 @@ const PhotosApp: React.FC = () => {
               </div>
 
               {/* Edit Controls */}
-              <div className={`w-96 p-6 overflow-y-auto ${
+              <div className={`stiya-gallery__editor-options p-4 overflow-y-auto ${
                 theme === 'dark' ? 'bg-gray-800' : 'bg-white'
               }`}>
                 <div className="flex items-center justify-between mb-8">
                   <div className="flex items-center space-x-3">
-                    <PencilSimpleIcon size={24} className="text-blue-500" weight="fill" />
+                    <PencilSimpleIcon size={24} className="stiya-media__accent" weight="fill" />
                     <h3 className="text-xl font-bold">Edit Photo</h3>
                   </div>
                   <button
@@ -1496,7 +1308,7 @@ const PhotosApp: React.FC = () => {
 
       {/* Create Album Modal */}
       {showCreateAlbum && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className={`max-w-md w-full rounded-2xl p-6 shadow-2xl ${
             theme === 'dark' ? 'bg-gray-800' : 'bg-white'
           }`}>
@@ -1523,7 +1335,7 @@ const PhotosApp: React.FC = () => {
                   value={newAlbumName}
                   onChange={(e) => setNewAlbumName(e.target.value)}
                   placeholder="Enter album name"
-                  className={`w-full px-4 py-3 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all ${
+                  className={`w-full px-4 py-3 rounded-xl border-2 focus:ring-2 focus:border-gray-500 transition-all ${
                     theme === 'dark'
                       ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                       : 'bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500'
@@ -1539,7 +1351,7 @@ const PhotosApp: React.FC = () => {
                   onChange={(e) => setNewAlbumDescription(e.target.value)}
                   placeholder="Album description..."
                   rows={3}
-                  className={`w-full px-4 py-3 rounded-xl border-2 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all resize-none ${
+                  className={`w-full px-4 py-3 rounded-xl border-2 focus:ring-2 focus:border-gray-500 transition-all resize-none ${
                     theme === 'dark'
                       ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400'
                       : 'bg-gray-50 border-gray-300 text-gray-900 placeholder-gray-500'
@@ -1549,7 +1361,7 @@ const PhotosApp: React.FC = () => {
 
               {selectedPhotos.size > 0 && (
                 <div className={`p-4 rounded-xl ${
-                  theme === 'dark' ? 'bg-blue-500/20' : 'bg-blue-50'
+                  theme === 'dark' ? 'bg-gray-1000/20' : 'bg-gray-100'
                 }`}>
                   <p className="text-sm">
                     <span className="font-medium">{selectedPhotos.size}</span> photo(s) will be added to this album
@@ -1572,7 +1384,7 @@ const PhotosApp: React.FC = () => {
               <button
                 onClick={createAlbum}
                 disabled={!newAlbumName.trim()}
-                className="flex-1 px-4 py-3 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                className="stiya-media__button stiya-media__primary flex-1"
               >
                 Create Album
               </button>

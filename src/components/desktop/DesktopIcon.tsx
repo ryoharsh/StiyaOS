@@ -20,7 +20,8 @@ export function DesktopIcon({ icon, isSelected, onMouseDown, onDoubleClick }: De
         <div
             key={`desktopApp-${icon.id}`}
             id={`desktop-icon-${icon.id}`}
-            data-desktop-icon
+            data-desktop-icon={icon.id}
+            data-selected={isSelected}
             className={`desktop-icon absolute flex flex-col items-center gap-3 p-2 rounded-lg transition-colors duration-100 ${
                 isSelected ? 'bg-white/30' : 'hover:bg-white/20'
             } z-20`}

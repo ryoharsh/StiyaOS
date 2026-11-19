@@ -1,49 +1,66 @@
-import React, { memo, useCallback, useRef, useState } from 'react';
-import type { BatteryStatus, TaskbarPreview } from '../../types';
+import { BellIcon, BrainIcon, XIcon } from '@phosphor-icons/react';
+import { useDesktopNotifications } from '../../store/useDesktopNotifications';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import type { BatteryStatus, TaskbarPreview, WindowInstance } from '../../types';
 import type { WindowManager } from '../../hooks/useWindowManager';
 import type { PanelManager } from '../../hooks/usePanelManager';
 import type { AppDefinition } from '../../types';
 import LOGO_GRAD from '../../assets/logo_grad.png';
-import { BrainIcon } from '@phosphor-icons/react';
+import { WindowThumbnail } from './WindowThumbnail';
+import { useStiyaSettings } from '../../store/useStiyaSettings';
+import './taskbarPreview.css';
+import { useClock } from '../../hooks/useSystemHooks';
 
 // ─── Taskbar Preview Popup ─────────────────────────────────────────────────
 
 interface PreviewPopupProps {
-  preview: TaskbarPreview | null;
-  manager: WindowManager;
+  preview: TaskbarPreview;
+  showThumbnails: boolean;
+  instances: WindowInstance[];
   onClose: (id: string) => void;
   onFocus: (id: string) => void;
   onHide: () => void;
+  onDismiss: () => void;
+  onKeepOpen: () => void;
+  popupRef: React.RefObject<HTMLDivElement | null>;
 }
 
-function PreviewPopup({ preview, manager, onClose, onFocus, onHide }: PreviewPopupProps) {
-  if (!preview) return null;
-  const instances = manager.getInstancesForApp(preview.appId);
-  if (instances.length === 0) return null;
+function PreviewPopup({ preview, showThumbnails, instances, onClose, onFocus, onHide, onDismiss, onKeepOpen, popupRef }: PreviewPopupProps) {
+  if (!instances.length) return null;
+  const width = Math.max(1, Math.min(Math.min(instances.length, 4) * 174 + 14, window.innerWidth - 16));
+  const left = Math.max(8, Math.min(preview.anchorX - width / 2, window.innerWidth - width - 8));
 
   return (
     <div
-      className="fixed z-50001 bottom-18 flex flex-col gap-1.5 p-1.5 bg-white/10 backdrop-blur-md rounded-2xl shadow-2xl border border-white/20"
-      style={{ left: preview.anchorX, transform: 'translateX(-50%)', minWidth: 200 }}
-      onMouseLeave={onHide}
+      id="stiya-taskbar-previews"
+      role="group"
+      aria-label={instances[0].name + ' window previews'}
+      ref={popupRef}
+      className="stiya-taskbar-previews"
+      style={{ width, left, bottom: preview.bottom }}
+      onPointerEnter={onKeepOpen}
+      onPointerLeave={event => { if (!event.currentTarget.contains(document.activeElement)) onHide(); }}
+      onBlur={event => {
+        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) onHide();
+      }}
     >
-      {instances.map(inst => (
-        <div
-          key={inst.instanceId}
-          className="flex items-center gap-2 p-2 rounded-xl bg-black/10 border border-white/20 cursor-pointer hover:bg-black/20 transition-colors"
-          onClick={() => { onFocus(inst.instanceId); onHide(); }}
-        >
-          <img src={inst.icon} alt={inst.name} className="w-7 h-7" />
-          <span className="text-xs text-white flex-1 truncate">{inst.name}</span>
-          <button
-            className="w-5 h-5 rounded-full flex items-center justify-center text-white/70 hover:bg-red-500/80 hover:text-white transition-colors"
-            onClick={(e) => { e.stopPropagation(); onClose(inst.instanceId); }}
-            aria-label="Close"
-          >
-            ×
+      {instances.map((instance, index) => {
+        const title = instance.name + (instances.length > 1 ? ' · Window ' + (index + 1) : '');
+        return <div key={instance.instanceId} className="stiya-taskbar-card">
+          <div className="stiya-taskbar-card-heading">
+            <img src={instance.icon} alt="" />
+            <span title={title}>{instance.name}{instances.length > 1 && <small>{index + 1}</small>}</span>
+            <button type="button" aria-label={'Close ' + title} onClick={() => onClose(instance.instanceId)}>
+              <XIcon size={14} aria-hidden />
+            </button>
+          </div>
+          <button type="button" className="stiya-taskbar-card-open" aria-label={'Switch to ' + title}
+            onClick={() => { onFocus(instance.instanceId); onDismiss(); }}>
+            {showThumbnails ? <WindowThumbnail instance={instance} /> : <span className="stiya-taskbar-switch-label">Switch to window</span>}
+            {instance.state === 'minimized' && <span className="stiya-taskbar-minimized">Minimized</span>}
           </button>
-        </div>
-      ))}
+        </div>;
+      })}
     </div>
   );
 }
@@ -54,23 +71,29 @@ interface TaskbarIconProps {
   app: AppDefinition;
   isRunning: boolean;
   instanceCount: number;
-  onClick: () => void;
-  onHover: (e: React.MouseEvent) => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onHover: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPreviewKey: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
+  previewOpen: boolean;
   onLeave: () => void;
 }
 
 const TaskbarIcon = memo(function TaskbarIcon({
-  app, isRunning, instanceCount, onClick, onHover, onLeave,
+  app, isRunning, instanceCount, onClick, onHover, onLeave, onPreviewKey, previewOpen,
 }: TaskbarIconProps) {
   return (
-    <div
+    <button type="button"
       className="relative flex items-center justify-center w-10 h-10 mx-0.5 rounded-xl transition-all duration-150 hover:scale-110 hover:-translate-y-0.5 active:scale-95"
       onClick={onClick}
-      onMouseEnter={onHover}
-      onMouseLeave={onLeave}
+      onPointerEnter={onHover}
+      onPointerLeave={onLeave}
+      onKeyDown={onPreviewKey}
+      aria-label={app.name}
+      aria-expanded={isRunning ? previewOpen : undefined}
+      aria-controls={previewOpen ? "stiya-taskbar-previews" : undefined}
       title={app.name}
     >
-      <img src={app.icon} alt={app.name} className="size-9" draggable={false} />
+      <img src={app.icon} alt="" className="size-9" draggable={false} />
       {isRunning && (
         <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex gap-0.5">
           {Array.from({ length: Math.min(instanceCount, 3) }).map((_, i) => (
@@ -78,7 +101,7 @@ const TaskbarIcon = memo(function TaskbarIcon({
           ))}
         </div>
       )}
-    </div>
+    </button>
   );
 });
 
@@ -113,7 +136,6 @@ interface TaskbarProps {
   windowManager: WindowManager;
   panels: PanelManager;
   battery: BatteryStatus | null;
-  clock: { timeShort: string; dateShort: string };
   onOpenApp: (appId: string) => void;
   onToggleBot: () => void;
   taskbarRef: React.RefObject<HTMLDivElement>;
@@ -125,84 +147,156 @@ export function Taskbar({
   windowManager,
   panels,
   battery,
-  clock,
   onOpenApp,
   onToggleBot,
   taskbarRef,
 }: TaskbarProps) {
+  const { taskbarAlignment, taskbarTranslucent, taskbarPreviews, taskbarAssistant, taskbarBattery, pinnedApps } = useStiyaSettings(state => state.preferences);
+  const currentPins = pinnedApps?.map(id => allApps[id]).filter(Boolean) ?? taskbarApps;
   const [preview, setPreview] = useState<TaskbarPreview | null>(null);
   const previewTimeout = useRef<number | null>(null);
+  const hoverTimeout = useRef<number | null>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const anchor = useRef<HTMLButtonElement | null>(null);
 
-  const showPreview = useCallback((appId: string, e: React.MouseEvent) => {
-    if (previewTimeout.current) window.clearTimeout(previewTimeout.current);
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const instances = windowManager.getInstancesForApp(appId);
-    if (instances.length > 0) {
-      setPreview({ appId, anchorX: rect.left + rect.width / 2 });
+  const cancelPreviewHide = useCallback(() => {
+    if (previewTimeout.current !== null) window.clearTimeout(previewTimeout.current);
+    previewTimeout.current = null;
+  }, []);
+
+  const cancelPendingHover = useCallback(() => {
+    if (hoverTimeout.current !== null) window.clearTimeout(hoverTimeout.current);
+    hoverTimeout.current = null;
+  }, []);
+
+  const dismissPreview = useCallback(() => {
+    cancelPendingHover();
+    cancelPreviewHide();
+    setPreview(null);
+  }, [cancelPendingHover, cancelPreviewHide]);
+
+  useEffect(() => () => {
+    cancelPreviewHide();
+    cancelPendingHover();
+  }, [cancelPreviewHide, cancelPendingHover]);
+
+  useEffect(() => {
+    if (!preview) return;
+    function outside(event: PointerEvent) {
+      if (event.target instanceof Node && !popupRef.current?.contains(event.target) && !anchor.current?.contains(event.target)) {
+        dismissPreview();
+      }
     }
-  }, [windowManager]);
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      if (popupRef.current?.contains(document.activeElement)) anchor.current?.focus();
+      dismissPreview();
+    }
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    window.addEventListener('resize', dismissPreview);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', dismissPreview);
+    };
+  }, [preview, dismissPreview]);
+
+  const showPreview = useCallback((appId: string, target: HTMLButtonElement, activation: 'hover' | 'click' | 'keyboard') => {
+    cancelPendingHover();
+    cancelPreviewHide();
+    if (windowManager.getInstancesForApp(appId).length === 0) {
+      dismissPreview();
+      return;
+    }
+    function show() {
+      if (!target.isConnected) return;
+      const icon = target.getBoundingClientRect();
+      const taskbar = taskbarRef.current?.getBoundingClientRect();
+      anchor.current = target;
+      setPreview({ appId, anchorX: icon.left + icon.width / 2, bottom: window.innerHeight - (taskbar?.top ?? icon.top) + 8 });
+      if (activation === 'keyboard') requestAnimationFrame(() => {
+        popupRef.current?.querySelector<HTMLButtonElement>('.stiya-taskbar-card-open')?.focus();
+      });
+    }
+    if (activation === 'hover') {
+      hoverTimeout.current = window.setTimeout(() => { hoverTimeout.current = null; show(); }, 130);
+    } else show();
+  }, [windowManager, taskbarRef, cancelPendingHover, cancelPreviewHide, dismissPreview]);
 
   const hidePreview = useCallback(() => {
-    if (previewTimeout.current) window.clearTimeout(previewTimeout.current);
-    previewTimeout.current = window.setTimeout(() => setPreview(null), 250);
-  }, []);
+    cancelPendingHover();
+    cancelPreviewHide();
+    previewTimeout.current = window.setTimeout(dismissPreview, 260);
+  }, [cancelPendingHover, cancelPreviewHide, dismissPreview]);
 
   // Merge: pinned taskbar apps + any running app not already pinned
   const runningNotPinned = windowManager.windows
-    .filter(w => w.state !== 'closing' && !taskbarApps.find(a => a.id === w.appId))
+    .filter(w => w.state !== 'closing' && !currentPins.find(a => a.id === w.appId))
     .map(w => ({ appId: w.appId, seen: true }))
     .filter((v, i, a) => a.findIndex(x => x.appId === v.appId) === i)
     .map(({ appId }) => allApps[appId])
     .filter(Boolean);
 
-  const displayedApps = [...taskbarApps, ...runningNotPinned];
+  const displayedApps = [...currentPins, ...runningNotPinned];
 
-  const handleIconClick = useCallback((appId: string) => {
+  const activateWindow = useCallback((instanceId: string) => {
+    windowManager.unminimizeWindow(instanceId);
+  }, [windowManager]);
+
+  const previewInstances = preview ? windowManager.getInstancesForApp(preview.appId) : [];
+
+  function handleIconClick(appId: string, event: React.MouseEvent<HTMLButtonElement>) {
     const instances = windowManager.getInstancesForApp(appId);
-    if (instances.length === 0) {
-      onOpenApp(appId);
-    } else if (instances.length === 1) {
-      const inst = instances[0];
-      if (inst.state === 'minimized') {
-        windowManager.unminimizeWindow(inst.instanceId);
-      } else {
-        windowManager.focusWindow(inst.instanceId);
-      }
-    } else {
-      // Show preview if multiple instances
-      setPreview(p => p?.appId === appId ? null : { appId, anchorX: 0 });
+    if (instances.length > 1) {
+      showPreview(appId, event.currentTarget, event.detail === 0 ? 'keyboard' : 'click');
+      return;
     }
-  }, [windowManager, onOpenApp]);
+    dismissPreview();
+    if (instances.length) activateWindow(instances[0].instanceId);
+    else onOpenApp(appId);
+  }
 
   return (
     <>
-      <PreviewPopup
+      {preview && (taskbarPreviews || previewInstances.length > 1) && <PreviewPopup
         preview={preview}
-        manager={windowManager}
+        showThumbnails={taskbarPreviews}
+        instances={previewInstances}
+        popupRef={popupRef}
         onClose={windowManager.closeWindow}
-        onFocus={windowManager.focusWindow}
+        onFocus={activateWindow}
         onHide={hidePreview}
-      />
+        onDismiss={dismissPreview}
+        onKeepOpen={cancelPreviewHide}
+      />}
 
       <div
         ref={taskbarRef}
+        data-alignment={taskbarAlignment}
+        data-translucent={taskbarTranslucent}
         className="taskbar bg-white/80 backdrop-blur-md absolute bottom-0 left-0 w-full px-4 py-2 flex items-center z-40000"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ─── Left: AI Search Bar ─── */}
-        <button
+        {taskbarAssistant && <button
           onClick={onToggleBot}
-          className="h-10 border border-gray-400 bg-white text-gray-950 px-4 flex items-center gap-2 rounded-full w-64 shadow-xl transition-colors cursor-text"
+          data-stiya-panel-trigger="bot"
+          aria-expanded={panels.isOpen('bot')}
+          className="stiya-taskbar-assistant h-10 border border-gray-400 bg-white text-gray-950 px-4 flex items-center gap-2 rounded-full w-64 shadow-xl transition-colors cursor-text"
+          aria-label="Ask StiyaAI"
         >
           <BrainIcon size={18} />
           <span className="text-sm opacity-80 flex-1 text-left">Ask StiyaAI…</span>
-        </button>
+        </button>}
 
         {/* ─── Center: App Dock ─── */}
-        <div className="absolute left-1/2 -translate-x-1/2 text-gray-950 px-2 py-1.5 flex items-center gap-0.5">
+        <div className="stiya-taskbar-dock absolute left-1/2 -translate-x-1/2 text-gray-950 px-2 py-1.5 flex items-center gap-0.5">
           {/* Start button */}
           <button
             onClick={() => panels.togglePanel('startMenu')}
+            data-stiya-panel-trigger="startMenu"
+            aria-expanded={panels.isOpen('startMenu')}
             className={[
               'w-10 h-10 rounded-xl flex items-center justify-center mr-1 transition-all duration-150 bg-white',
               panels.isOpen('startMenu') ? 'bg-white' : 'hover:scale-105',
@@ -224,8 +318,15 @@ export function Taskbar({
                 app={app}
                 isRunning={instances.length > 0}
                 instanceCount={instances.length}
-                onClick={() => handleIconClick(app.id)}
-                onHover={(e) => showPreview(app.id, e)}
+                onClick={(e) => handleIconClick(app.id, e)}
+                previewOpen={preview?.appId === app.id && (taskbarPreviews ? instances.length > 0 : instances.length > 1)}
+                onHover={event => { if (taskbarPreviews && (event.pointerType === 'mouse' || event.pointerType === 'pen')) showPreview(app.id, event.currentTarget, 'hover'); }}
+                onPreviewKey={event => {
+                  if (event.key === 'ArrowUp' && (taskbarPreviews ? instances.length > 0 : instances.length > 1)) {
+                    event.preventDefault();
+                    showPreview(app.id, event.currentTarget, 'keyboard');
+                  }
+                }}
                 onLeave={hidePreview}
               />
             );
@@ -237,6 +338,9 @@ export function Taskbar({
           {/* Connectivity + volume + battery */}
           <button
             onClick={() => panels.togglePanel('rightMenu')}
+            data-stiya-panel-trigger="rightMenu"
+            aria-label="Quick settings"
+            aria-expanded={panels.isOpen('rightMenu')}
             className={[
               'flex items-center gap-3 h-full px-3 transition-colors mr-1.5 rounded-xl',
               panels.isOpen('rightMenu') ? 'bg-white' : 'hover:bg-white',
@@ -255,34 +359,48 @@ export function Taskbar({
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
               <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
             </svg>
-            <BatteryDisplay battery={battery} />
+            {taskbarBattery && <BatteryDisplay battery={battery} />}
           </button>
 
           {/* Date/Time */}
           <button
             onClick={() => panels.togglePanel('dateTime')}
+            data-stiya-panel-trigger="dateTime"
+            aria-label="Date and calendar"
+            aria-expanded={panels.isOpen('dateTime')}
             className={[
               'flex items-center gap-2 h-full px-3 text-xs transition-colors rounded-xl',
               panels.isOpen('dateTime') ? 'bg-white' : 'hover:bg-white',
             ].join(' ')}
           >
-            <span className="opacity">{clock.dateShort}</span>
-            <span className="font-medium">{clock.timeShort}</span>
+            <TaskbarClock />
           </button>
 
           {/* Notifications */}
-          <button
-            onClick={() => panels.togglePanel('notifications')}
-            className={[
-              'flex items-center justify-center h-full w-10 transition-colors font-semibold text-sm rounded-xl ml-1.5',
-              panels.isOpen('notifications') ? 'bg-white' : 'hover:bg-white',
-            ].join(' ')}
-            aria-label="Notifications"
-          >
-            2
-          </button>
+          <NotificationButton panels={panels} />
         </div>
       </div>
     </>
   );
+}
+
+function TaskbarClock() {
+  const { dateShort, timeShort } = useClock();
+  const showDate = useStiyaSettings(state => state.preferences.taskbarDate);
+  return (
+    <>
+      {showDate && <span className="opacity">{dateShort}</span>}
+      <span className="font-medium">{timeShort}</span>
+    </>
+  );
+}
+
+function NotificationButton({ panels }: { panels: PanelManager }) {
+  const count = useDesktopNotifications(state => state.items.length);
+  const open = panels.isOpen('notifications');
+  return <button type="button" onClick={() => panels.togglePanel('notifications')} aria-label="Notifications" aria-expanded={open} data-stiya-panel-trigger="notifications"
+    title={count ? count + ' notifications' : 'Notifications'}
+    className={'flex items-center justify-center h-full w-10 transition-colors font-semibold text-sm rounded-xl ml-1.5 hover:bg-white ' + (open ? 'bg-white' : '')}>
+    <BellIcon size={17} aria-hidden />{count > 0 && <span className="ml-0.5 text-xs">{count}</span>}
+  </button>;
 }
