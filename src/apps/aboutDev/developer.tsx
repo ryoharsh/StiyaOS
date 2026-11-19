@@ -1,33 +1,97 @@
+import { useId, useState } from "react";
+import { AndroidLogoIcon, ArrowSquareOutIcon, CodeIcon, GithubLogoIcon, GlobeIcon, TerminalWindowIcon } from "@phosphor-icons/react";
 import PROFILE from "../../assets/dev_icon.jpg";
+import STIYA from "../../assets/logo.png";
+import { useDesktopTheme } from "../../components/desktop/useDesktopTheme";
+import "./developer.css";
+
+const portfolioUrl = "https://developerharsh01.vercel.app/";
+const githubUrl = "https://github.com/ryoharsh";
+const projectUrl = githubUrl + "/StiyaOS";
+
+const skills = [
+    { title: "Android", icon: AndroidLogoIcon, items: "Kotlin, Java, Dart" },
+    { title: "Web", icon: GlobeIcon, items: "HTML, CSS, JavaScript, TypeScript" },
+    { title: "Programming", icon: TerminalWindowIcon, items: "Python, C, C++, C#" },
+];
 
 export default function AboutDev() {
+    const theme = useDesktopTheme();
+    const sectionId = useId();
+    const [view, setView] = useState<"overview" | "portfolio">("overview");
+
     return (
-        <div className="flex h-full w-full">
-            <div className="flex flex-col items-center w-3/12 h-full bg-white text-black p-10">
-                <img src={PROFILE} width={130} height={130} alt="Devloper-Harsh Harsh Kumar Singh" className="rounded-full mt-7"></img>
-                <p className="font-bold mt-5 text-black text-lg">Harsh Kumar Singh</p>
-                <p className="font-regular text-black/90 text-sm">Developer Harsh</p>
-                <p className="font-regular text-center mt-2 text-black/70 text-sm">Welcome, this is harsh passionate and motivated full-stack developer. I'm skilled in Android App Development and Web Development, My Skills - Java, Kotlin, HTML, CSS, JS, Python, C, C++, C#, Dart, etc.</p>
+        <section className="stiya-developer" data-theme={theme} aria-label="Developer">
+            <header className="stiya-developer__bar">
+                <nav aria-label="Developer views">
+                    <button type="button" aria-current={view === "overview" ? "page" : undefined} onClick={() => setView("overview")}>
+                        Overview
+                    </button>
+                    <button type="button" aria-current={view === "portfolio" ? "page" : undefined} onClick={() => setView("portfolio")}>
+                        Portfolio
+                    </button>
+                </nav>
+                <a className="stiya-developer__button" href={githubUrl} target="_blank" rel="noopener noreferrer">
+                    <GithubLogoIcon size={17} aria-hidden /> GitHub
+                </a>
+            </header>
 
-                <div className="w-full justify-start border border-gray-300 rounded-xl mt-4 p-4">
-                    <p className="font-thin text-black/50 text-sm">Social Media:</p>
-                    <ul className="text-sm mt-2 flex gap-2">
-                        <a href="https://linkedin.com/"><li className="text-black hover:text-black/80">🔗 Linkedin</li></a>
-                        <a href=""><li className="text-black hover:text-black/80">🔗 YouTube</li></a>
-                        <a href=""><li className="text-black hover:text-black/80">🔗 GitHub</li></a>
-                    </ul>
+            {view === "overview" ? (
+                <div className="stiya-developer__scroll">
+                    <div className="stiya-developer__content">
+                        <section className="stiya-developer__profile" aria-labelledby={sectionId + "-name"}>
+                            <img className="stiya-developer__portrait" src={PROFILE} alt="" width={112} height={112} />
+                            <div className="stiya-developer__bio">
+                                <p className="stiya-developer__handle">@ryoharsh</p>
+                                <h1 id={sectionId + "-name"}>Harsh Kumar Singh</h1>
+                                <p className="stiya-developer__role">Full-stack and Android developer</p>
+                                <p>I build Android apps and web experiences, including StiyaOS, a desktop environment for the browser and Electron.</p>
+                            </div>
+                        </section>
+
+                        <section className="stiya-developer__work" aria-labelledby={sectionId + "-work"}>
+                            <h2 id={sectionId + "-work"}>Featured project</h2>
+                            <article className="stiya-developer__project">
+                                <span className="stiya-developer__project-icon"><img src={STIYA} alt="" width={26} height={26} /></span>
+                                <div>
+                                    <h3>StiyaOS</h3>
+                                    <p>A desktop workspace with window management, built-in apps, and personalization.</p>
+                                </div>
+                                <a className="stiya-developer__button" href={projectUrl} target="_blank" rel="noopener noreferrer">
+                                    <CodeIcon size={17} aria-hidden /> Source code <ArrowSquareOutIcon size={14} aria-hidden />
+                                </a>
+                            </article>
+                        </section>
+
+                        <section className="stiya-developer__work" aria-labelledby={sectionId + "-skills"}>
+                            <h2 id={sectionId + "-skills"}>Skills</h2>
+                            <ul className="stiya-developer__skills">
+                                {skills.map(({ title, icon: Icon, items }) => (
+                                    <li key={title}>
+                                        <Icon size={19} aria-hidden />
+                                        <div><h3>{title}</h3><p>{items}</p></div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    </div>
                 </div>
-
-                <button className="px-6 py-3 bg-[#ff9e68] mt-3 rounded-full text-xs hover:bg-white/60 transition">
-                    My Resume
-                </button>
-
-                <p className="font-regular text-center mt-11 text-black/40 text-sm">Thank You, for being here.</p>
-            </div>
-
-            <div className="size-full">
-                <iframe src="https://developerharsh01.vercel.app/" className="flex-grow w-full h-full" title="Developer Harsh - Portfolio Website"></iframe>
-            </div>
-        </div>
+            ) : (
+                <div className="stiya-developer__portfolio">
+                    <div className="stiya-developer__portfolio-bar">
+                        <span>developerharsh01.vercel.app</span>
+                        <a className="stiya-developer__button" href={portfolioUrl} target="_blank" rel="noopener noreferrer">
+                            <ArrowSquareOutIcon size={16} aria-hidden /> Open website
+                        </a>
+                    </div>
+                    <iframe
+                        src={portfolioUrl}
+                        title="Harsh Kumar Singh’s portfolio"
+                        sandbox="allow-scripts allow-same-origin"
+                        referrerPolicy="no-referrer"
+                    />
+                </div>
+            )}
+        </section>
     );
 }
