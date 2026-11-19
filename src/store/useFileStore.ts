@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { fileService, type FileItem } from "../services/fileService";
 import { folderService, type FolderItem } from "../services/folderService";
+import { localFiles } from "../services/localFiles";
 
 interface BreadcrumbEntry {
   id: string; // "root" or folder _id
@@ -36,7 +37,7 @@ interface FileExplorerState {
   renameFolder: (id: string, name: string) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
 
-  uploadFile: (file: File) => Promise<void>;
+  uploadFile: (file?: File) => Promise<void>;
   downloadFile: (id: string, filename: string) => Promise<void>;
   renameFile: (id: string, name: string) => Promise<void>;
   deleteFile: (id: string) => Promise<void>;
@@ -141,17 +142,19 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => {
     },
 
     uploadFile: async (file) => {
+      if (!file && !window.stiyaFiles) return;
       const { currentFolderId } = get();
       const folder = currentFolderId === "root" ? null : currentFolderId;
 
       set({ uploading: true, error: null });
-      const res = await fileService.uploadFile({ file, folder });
+      const res = file ? await fileService.uploadFile({ file, folder }) : await localFiles('import', { folder });
       set({ uploading: false });
 
       if (!res.success) {
         set({ error: res.error });
         return;
       }
+      if (!file && !res.data) return;
       await get().fetchContents();
     },
 
@@ -163,17 +166,17 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => {
     },
 
     renameFile: async (id, name) => {
+      const { selectedFile, currentFolderId } = get();
       const res = await fileService.renameFile({ id, name });
       if (!res.success) {
         set({ error: res.error });
         return;
       }
+      const restoreSelection = selectedFile?._id === id && get().selectedFile?._id === id;
       await get().fetchContents();
-
-      // keep RightSidebar in sync if the renamed file is currently selected
-      const { selectedFile } = get();
-      if (selectedFile?._id === id) {
-        set({ selectedFile: { ...selectedFile, name } });
+      if (restoreSelection && currentFolderId === get().currentFolderId && !get().selectedFile) {
+        const renamed = get().files.find(file => file._id === res.data?._id);
+        if (renamed) set({ selectedFile: renamed });
       }
     },
 

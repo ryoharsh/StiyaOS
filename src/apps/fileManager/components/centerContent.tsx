@@ -146,6 +146,7 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
         goToBreadcrumb,
         selectFile,
         createFolder,
+        renameFolder,
         deleteFolder,
         uploadFile,
         deleteFile,
@@ -158,6 +159,7 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
     const creating = useRef(false);
     const [creatingFolder, setCreatingFolder] = useState(initialCreateFolder);
     const [newFolderName, setNewFolderName] = useState("");
+    const [editingFolder, setEditingFolder] = useState<{ id: string; name: string } | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
@@ -197,7 +199,14 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
         }
     };
 
-    const handleUploadClick = () => fileInputRef.current?.click();
+    const handleUploadClick = () => {
+        if (window.stiyaFiles) {
+            clearSearch();
+            void uploadFile();
+        } else {
+            fileInputRef.current?.click();
+        }
+    };
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -207,14 +216,14 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
 
     const handleDeleteFolder = async (e: React.MouseEvent, folder: FolderItem) => {
         e.stopPropagation();
-        if (window.confirm(`Delete "${folder.name}" and everything inside it? This can't be undone.`)) {
+        if (window.confirm(window.stiyaFiles ? `Move "${folder.name}" and its contents to Trash?` : `Delete "${folder.name}" and everything inside it? This can't be undone.`)) {
             await deleteFolder(folder._id);
         }
     };
 
     const handleDeleteFile = async (e: React.MouseEvent, file: FileItem) => {
         e.stopPropagation();
-        if (window.confirm(`Delete "${file.name}"?`)) {
+        if (window.confirm(window.stiyaFiles ? `Move "${file.name}" to Trash?` : `Delete "${file.name}"?`)) {
             await deleteFile(file._id);
         }
     };
@@ -285,7 +294,7 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
                             </button>
                             <button
                                 onClick={handleUploadClick}
-                                aria-label="Upload to current folder"
+                                aria-label={window.stiyaFiles ? "Import into current folder" : "Upload to current folder"}
                                 disabled={uploading || loading}
                                 className="bg-white p-2.5 rounded-full items-center justify-center flex text-gray-700 disabled:opacity-50"
                             >
@@ -345,8 +354,13 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
                                     tabIndex={0}
                                     role="group"
                                     aria-label={folder.name}
+                                    title={window.stiyaFiles ? "Press F2 to rename this folder" : undefined}
                                     onClick={() => { clearSearch(); setMenuFileId(null); void openFolder(folder); }}
                                     onKeyDown={event => {
+                                        if (window.stiyaFiles && event.key === "F2" && event.target === event.currentTarget) {
+                                            event.preventDefault();
+                                            setEditingFolder({ id: folder._id, name: folder.name });
+                                        }
                                         if (event.key === "Enter" && event.target === event.currentTarget) {
                                             event.preventDefault();
                                             clearSearch();
@@ -359,7 +373,26 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
                                     <FolderGradient size={140} upper={"oklch(87.2% 0.01 258.338)"} lower={"oklch(96.7% 0.003 264.542)"} />
                                     <div className="w-full items-center flex text-gray-500">
                                         <div className="flex-1 min-w-0">
-                                            <h1 className="text-md text-gray-900 line-clamp-2 w-full">{folder.name}</h1>
+                                            {editingFolder?.id === folder._id ? (
+                                                <input
+                                                    autoFocus
+                                                    aria-label="Rename folder"
+                                                    className="w-full text-sm border border-gray-300 rounded-lg px-2 py-1 outline-none"
+                                                    value={editingFolder.name}
+                                                    onClick={event => event.stopPropagation()}
+                                                    onBlur={() => setEditingFolder(null)}
+                                                    onChange={event => setEditingFolder({ id: folder._id, name: event.target.value })}
+                                                    onKeyDown={event => {
+                                                        if (event.key === "Escape") setEditingFolder(null);
+                                                        if (event.key === "Enter") {
+                                                            event.preventDefault();
+                                                            const name = editingFolder.name.trim();
+                                                            if (name && name !== folder.name) void renameFolder(folder._id, name);
+                                                            setEditingFolder(null);
+                                                        }
+                                                    }}
+                                                />
+                                            ) : <h1 className="text-md text-gray-900 line-clamp-2 w-full">{folder.name}</h1>}
                                             <p className="text-gray-500 text-xs">folder</p>
                                         </div>
                                         <button
@@ -443,7 +476,7 @@ export const CenterContent = ({ search, clearSearch, initialCreateFolder }: { se
                                             </button>
                                             {menuFileId === file._id && <div className="sti-explorer-menu" onClick={event => event.stopPropagation()}>
                                                 {getFileAppName(file) && <button type="button" onClick={() => { setMenuFileId(null); void openFile(file); }}>Open in {getFileAppName(file)}</button>}
-                                                <button type="button" onClick={() => { setMenuFileId(null); void openFile(file, true); }}>Download</button>
+                                                <button type="button" onClick={() => { setMenuFileId(null); void openFile(file, true); }}>{window.stiyaFiles ? 'Save a copy' : 'Download'}</button>
                                                 <button type="button" onClick={event => { setMenuFileId(null); void handleDeleteFile(event, file); }}>Delete</button>
                                             </div>}
                                         </div>

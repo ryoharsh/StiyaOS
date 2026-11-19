@@ -1,5 +1,11 @@
 const { contextBridge, ipcRenderer, clipboard } = require('electron');
 
+if (process.platform === 'linux') {
+    contextBridge.exposeInMainWorld('stiyaFiles', {
+        operate: (command, args) => ipcRenderer.invoke('stiya-files:operate', command, args),
+    });
+}
+
 contextBridge.exposeInMainWorld("networkAPI", {
     scanWifi: () => ipcRenderer.invoke("wifi:scan"),
     connectWifi: (ssid, password) => 

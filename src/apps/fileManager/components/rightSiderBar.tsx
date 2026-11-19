@@ -41,7 +41,7 @@ export const RightSidebar = () => {
     };
 
     const handleDelete = async () => {
-        if (window.confirm(`Delete "${selectedFile.name}"?`)) {
+        if (window.confirm(window.stiyaFiles ? `Move "${selectedFile.name}" to Trash?` : `Delete "${selectedFile.name}"?`)) {
             await deleteFile(selectedFile._id);
         }
     };
@@ -53,6 +53,7 @@ export const RightSidebar = () => {
                 <h1 className="text-sm font-medium text-gray-900 flex-1 truncate">File Details</h1>
                 <button
                     onClick={() => downloadFile(selectedFile._id, selectedFile.name)}
+                    aria-label={window.stiyaFiles ? "Save a copy" : "Download"}
                     className="bg-gray-100 rounded-full p-2.5 text-gray-900 size-fit hover:bg-gray-200"
                 >
                     <DownloadIcon size={18} />
@@ -104,7 +105,7 @@ export const RightSidebar = () => {
                             <span className="text-gray-900">{selectedFile.mimeType}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-500">Uploaded</span>
+                            <span className="text-gray-500">{window.stiyaFiles ? 'Created' : 'Uploaded'}</span>
                             <span className="text-gray-900">
                                 {new Date(selectedFile.createdAt).toLocaleDateString()}
                             </span>

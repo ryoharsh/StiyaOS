@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+if [ "$(id -u)" -eq 0 ]; then
+  printf 'StiyaOS must run as the live desktop user.\n' >&2
+  exit 1
+fi
+
+export STIYA_LIVE_SESSION=1
+export WLR_RENDERER_ALLOW_SOFTWARE=1
+xdg-user-dirs-update || true
+exec /usr/bin/cage -s -- /opt/stiya/electron --ozone-platform=wayland

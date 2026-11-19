@@ -3,6 +3,8 @@ import { useDesktopNotifications } from '../store/useDesktopNotifications';
 import type { ApiResult } from '../types';
 import { useSetupStore } from '../store/useSetupStore';
 import axios from 'axios';
+import { localFiles } from './localFiles';
+import type { FolderItem } from './folderService';
 
 // ---- Types matching your Mongoose schemas ----
  
@@ -73,6 +75,14 @@ async function fetchFileBlob(
     signal?: AbortSignal,
     _isRetry = false
 ): Promise<{ success: true; blob: Blob } | { success: false; error: string }> {
+    if (window.stiyaFiles) {
+        signal?.throwIfAborted();
+        const result = await localFiles('read', { id });
+        signal?.throwIfAborted();
+        if (!result.success || !result.data) return { success: false, error: result.error ?? 'Could not open this file.' };
+        return { success: true, blob: new Blob([result.data.bytes], { type: result.data.mimeType }) };
+    }
+
     const token = await getValidTokenOrRefresh();
  
     const res = await fetch(`${BASE_URL}${FILES_BASE}/${id}/download`, {
@@ -118,6 +128,14 @@ async function uploadFile({ file, folder }: UploadFileParams): Promise<ApiResult
  * fetchFileBlob() which handles auth + silent refresh-retry on expiry.
  */
 async function downloadFile(id: string, filename?: string, signal?: AbortSignal): Promise<ApiResult<null>> {
+    if (window.stiyaFiles) {
+        signal?.throwIfAborted();
+        const result = await localFiles('saveCopy', { id });
+        if (result.data) {
+            useDesktopNotifications.getState().post({ id: 'explorer-download-' + ++notificationSequence, appId: 'explorer', title: 'Copy saved', detail: filename || 'File' });
+        }
+        return { ...result, data: null };
+    }
     const result = await fetchFileBlob(id, signal);
     signal?.throwIfAborted();
  
@@ -138,7 +156,8 @@ async function downloadFile(id: string, filename?: string, signal?: AbortSignal)
     return { success: true, data: null, error: null };
 }
  
-function renameFile({ id, name }: RenameFileParams): Promise<ApiResult<FileItem>> {
+function renameFile({ id, name }: RenameFileParams): Promise<ApiResult<FileItem | FolderItem>> {
+    if (window.stiyaFiles) return localFiles('rename', { id, name, kind: 'file' });
     return request<FileItem>(`${FILES_BASE}/${id}`, {
         method: 'PATCH', // matches router.patch("/:id", renameFileController)
         body: { name },
@@ -146,6 +165,7 @@ function renameFile({ id, name }: RenameFileParams): Promise<ApiResult<FileItem>
 }
  
 function deleteFile(id: string): Promise<ApiResult<null>> {
+    if (window.stiyaFiles) return localFiles('trash', { id, kind: 'file' });
     return request<null>(`${FILES_BASE}/${id}`, {
         method: 'DELETE',
     });

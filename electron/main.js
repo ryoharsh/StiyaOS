@@ -1,7 +1,8 @@
 import * as os from 'os';
 import fs from 'fs';
 import { scanNetworks, connectWifi, disconnectWifi, getWifiStatus } from './wifi.js';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, session, webContents } from 'electron';
+import { createLocalFileService } from './localFiles.js';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell, webContents } from 'electron';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 const browserPartition = 'persist:webcontent';
@@ -12,6 +13,7 @@ let nextDownload = 0;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const liveSession = process.platform === 'linux' && process.env.STIYA_LIVE_SESSION === '1';
 
 function getEthernetStatus() {
   const interfaces = os.networkInterfaces();
@@ -146,7 +148,7 @@ function createWindow() {
     width: 1200,
     height: 800,
     webPreferences: {
-      devTools: true,
+      devTools: !liveSession,
       webviewTag: true,
       contextIsolation: true, // isolate preload from page
       sandbox: true,         // enable renderer sandboxing where possible
@@ -163,10 +165,10 @@ function createWindow() {
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   const load = !app.isPackaged && devServerUrl
     ? win.loadURL(devServerUrl)
-    : win.loadFile(join(__dirname, '../dist/index.html'));
+    : win.loadFile(join(__dirname, '../dist/index.html'), liveSession ? { hash: '/desktop' } : undefined);
   load.catch((error) => console.error('Failed to load StiyaOS:', error));
 
-  if (!app.isPackaged) win.removeMenu();
+  if (liveSession || !app.isPackaged) win.removeMenu();
   if (!app.isPackaged && devServerUrl) win.webContents.openDevTools({ mode: 'detach' });
 }
 
@@ -186,6 +188,29 @@ function requireDesktopFrame(event) {
 function browserSessionFor(event) {
   requireDesktopFrame(event);
   return session.fromPartition(browserPartition);
+}
+
+if (process.platform === 'linux') {
+  const localFiles = createLocalFileService({
+    home: app.getPath('home'),
+    pickFile: async event => {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      const options = { properties: ['openFile'] };
+      const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+      return result.canceled ? null : result.filePaths[0];
+    },
+    pickDestination: async (event, name) => {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      const options = { title: 'Save a copy', defaultPath: join(app.getPath('downloads'), name) };
+      const result = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options);
+      return result.canceled ? null : result.filePath;
+    },
+    trashItem: path => shell.trashItem(path),
+  });
+  ipcMain.handle('stiya-files:operate', (event, command, args) => {
+    requireDesktopFrame(event);
+    return localFiles(command, args, event);
+  });
 }
 
 ipcMain.handle('stiya-browser:downloads', (event, partition) => {
@@ -305,6 +330,7 @@ ipcMain.handle("fetch-rss", async (_event, feedUrl) => {
 // App Lifecycle
 app.whenReady().then(() => {
   createWindow();
+  if (liveSession) return;
 
   globalShortcut.register("F11", () => {
     const win = BrowserWindow.getFocusedWindow();

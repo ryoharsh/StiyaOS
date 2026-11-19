@@ -1,0 +1,42 @@
+name: Build StiyaOS live ISO
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Debian live image
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/stiya-live"
+          docker run --rm --privileged \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/workspace,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/stiya-live,dst=/output" \
+            node:24-trixie bash -euc '
+              apt-get update
+              apt-get install -y --no-install-recommends ca-certificates debian-archive-keyring \
+                debootstrap dosfstools grub-efi-amd64-bin grub-pc-bin isolinux live-build \
+                mtools squashfs-tools syslinux-common xorriso
+              bash -n /workspace/linux/live/build.sh
+              sh -n /workspace/linux/live/config/includes.chroot/usr/local/bin/stiya-session
+              sh -n /workspace/linux/live/config/hooks/live/0900-stiya-session.hook.chroot
+              bash /workspace/linux/live/build.sh /output
+            '
+      - name: Upload ISO and SHA-256
+        uses: actions/upload-artifact@v4
+        with:
+          name: stiyaos-live-amd64
+          path: |
+            ${{ runner.temp }}/stiya-live/stiyaos-live-amd64.iso
+            ${{ runner.temp }}/stiya-live/stiyaos-live-amd64.iso.sha256
+          if-no-files-found: error
+          compression-level: 0
