@@ -1,3 +1,4 @@
+import { AppIcon } from '../AppIcon';
 import React, { memo, useEffect, useState } from 'react';
 import { DesktopContextMenu } from './DesktopContextMenu';
 import { useStiyaSettings } from '../../store/useStiyaSettings';
@@ -12,7 +13,7 @@ import { useDesktopNotifications } from '../../store/useDesktopNotifications';
 import { useClockStore } from '../../apps/clock/clockStore';
 import { AirplaneIcon, AirplaneTakeoffIcon, BluetoothIcon, BluetoothSlashIcon, CaretRightIcon, GearIcon, PowerIcon, SpeakerHighIcon, SunIcon, WifiHighIcon, WifiSlashIcon } from '@phosphor-icons/react';
 import { useSetupStore } from '../../store/useSetupStore';
-import DEVELOPER from '../../assets/dev_icon.jpg';
+import { ProfileAvatar } from '../ProfileAvatar';
 import { HorizontalSlider } from '../HorizontalSlider';
 
 // ─── Shared panel wrapper (Preserved & Enhanced with Win11 transitions) ─────
@@ -106,7 +107,7 @@ export const RightMenu = memo(function RightMenu({ battery, onWifiClick, visible
       <div className="flex items-center h-20 gap-2 text-sm">
         <div className={`flex items-center font-medium justify-between px-5 w-full py-4 h-full rounded-s-3xl rounded-e-xl bg-white shadow-gray-200 shadow-lg hover:scale-96 transition ease-in-out duration-200`}>
           <div className="flex items-center gap-4">
-            <img src={wizardData.auth?.avatar || DEVELOPER} width={40} height={40} alt="User Profile Picture" className="w-12 h-12 rounded-full object-cover" />
+            <ProfileAvatar width={40} height={40} alt="User Profile Picture" className="w-12 h-12 rounded-full object-cover" />
             <p className="text-md text-gray-900">{wizardData.pcName}</p>
           </div>
           <button className="text-xs px-3 text-gray-900 py-2 bg-gray-200 rounded-xl hover:scale-110 transition ease-in-out duration-200">Log out</button>
@@ -186,7 +187,7 @@ export const NotificationPanel = memo(function NotificationPanel({ visible }: { 
           const app = allApps[item.appId];
           return <li key={item.id} className="flex items-start gap-2 rounded-xl bg-white/80 border border-gray-200/70 p-2">
             <button type="button" onClick={() => openApp(item.appId)} className="flex flex-1 gap-2 min-w-0 p-1 text-left rounded-lg hover:bg-gray-100" title={'Open ' + app?.name}>
-              {app && <img src={app.icon} alt="" className="size-7 shrink-0 object-contain" />}
+              {app && <AppIcon src={app.icon} alt="" className="size-7 shrink-0 object-contain" />}
               <span className="min-w-0">
                 <span className="block text-sm font-semibold break-words text-gray-800">{item.title}</span>
                 <span className="block text-sm break-words text-gray-600">{item.detail}</span>

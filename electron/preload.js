@@ -1,5 +1,9 @@
 const { contextBridge, ipcRenderer, clipboard } = require('electron');
 
+contextBridge.exposeInMainWorld('rssApi', {
+    fetchRss: feedUrl => ipcRenderer.invoke('fetch-rss', feedUrl),
+});
+
 if (process.platform === 'linux') {
     contextBridge.exposeInMainWorld('stiyaFiles', {
         operate: (command, args) => ipcRenderer.invoke('stiya-files:operate', command, args),
@@ -31,6 +35,12 @@ contextBridge.exposeInMainWorld("networkAPI", {
 });
 
 contextBridge.exposeInMainWorld('stiyaBrowser', {
+    onOpenUrl: (callback) => {
+        const channel = 'stiya-browser:open-url';
+        const listener = (_event, url) => callback(url);
+        ipcRenderer.on(channel, listener);
+        return () => ipcRenderer.removeListener(channel, listener);
+    },
     listDownloads: (partition) => ipcRenderer.invoke('stiya-browser:downloads', partition),
     disposePrivate: (partition) => ipcRenderer.invoke('stiya-browser:dispose-private', partition),
     savePagePdf: (id) => ipcRenderer.invoke('stiya-browser:save-pdf', id),

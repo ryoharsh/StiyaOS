@@ -7,7 +7,7 @@ import { WindowLayer } from "../../components/window/WindowLayer";
 import { AppManagerProvider } from "../../context/useAppManager";
 import { useBattery, useClock } from "../../hooks/useSystemHooks";
 import { useDesktopIcons } from "../../hooks/useDesktopIcons";
-import { allApps, desktopAppRegistry, taskBarAppsRegistry } from "../../apps/appRegistry";
+import { desktopAppRegistry, taskBarAppsRegistry } from "../../apps/appRegistry";
 import { useWindowManager } from "../../hooks/useWindowManager";
 import { usePanelManager } from "../../hooks/usePanelManager";
 import { OverlayLayer } from "../../components/overlay/OverlayLayer";
@@ -15,14 +15,24 @@ import { Taskbar } from "../../components/taskbar/Taskbar";
 import { useStiyaSettings } from "../../store/useStiyaSettings";
 import { useSetupStore } from "../../store/useSetupStore";
 import { useDesktopTheme } from "../../components/desktop/useDesktopTheme";
+import { useInstalledApps } from '../../store/useInstalledApps';
+import { availableAppRegistry } from '../../apps/webView/installedAppRegistry';
+import { useOpenBrowserUrl } from '../../hooks/useBrowserLinks';
 import "./desktopPreferences.css";
 
-const desktopIcons = Object.values(desktopAppRegistry).map(({ id, name, icon }) => ({ id, name, icon, x: 0, y: 0 }));
+const baseDesktopIcons = Object.values(desktopAppRegistry).map(({ id, name, icon }) => ({ id, name, icon, x: 0, y: 0 }));
 const taskbarApps = Object.values(taskBarAppsRegistry);
 const defaultPinnedApps = taskbarApps.map(app => app.id);
 
 export default function DesktopPage() {
 
+    const { removedIds, customApps } = useInstalledApps();
+    const availableApps = useMemo(() => availableAppRegistry(customApps), [customApps]);
+    const allApps = useMemo(() => Object.fromEntries(Object.entries(availableApps).filter(([id]) => !removedIds.includes(id))), [availableApps, removedIds]);
+    const desktopIcons = useMemo(() => [
+        ...baseDesktopIcons.filter(app => Object.hasOwn(allApps, app.id)),
+        ...customApps.filter(app => Object.hasOwn(allApps, app.id)).map(app => ({ id: app.id, name: app.name, icon: allApps[app.id].icon, x: 0, y: 0 })),
+    ], [allApps, customApps]);
     const windowManager = useWindowManager();
     const panels = usePanelManager();
     const battery = useBattery();
@@ -36,6 +46,7 @@ export default function DesktopPage() {
     const openAssistant = useCallback(() => openPanel('bot'), [openPanel]);
     const openWifi = useCallback(() => openPanel('wifi'), [openPanel]);
     const { openWindow } = windowManager;
+    useOpenBrowserUrl(windowManager, allApps.chrome, closeAll);
 
     const {
         icons,
@@ -67,7 +78,7 @@ export default function DesktopPage() {
         if (!def) return;
         closeAll();
         openWindow(def);
-    }, [closeAll, openWindow]);
+    }, [allApps, closeAll, openWindow]);
 
     const appManagerValue = useMemo(() => ({
         openApp,
@@ -75,9 +86,10 @@ export default function DesktopPage() {
         openWifi,
         defaultPinnedApps,
         closeApp: windowManager.closeWindow,
-        allApps: allApps,
+        allApps,
+        availableApps,
         windowManager,
-    }), [openApp, openAssistant, openWifi, windowManager]);
+    }), [openApp, openAssistant, openWifi, windowManager, allApps, availableApps]);
 
     const handleContextMenu = useCallback((e: React.MouseEvent) => {
         const target = e.target;
@@ -154,7 +166,7 @@ export default function DesktopPage() {
 
                 {/* Layer 5: Primary Taskbar Dock Controls */}
                 <Taskbar
-                    taskbarApps={taskbarApps}
+                    taskbarApps={taskbarApps.filter(app => Object.hasOwn(allApps, app.id))}
                     allApps={allApps}
                     windowManager={windowManager}
                     panels={panels}

@@ -5,6 +5,7 @@ import {
   SparkleIcon, SquaresFourIcon, TranslateIcon, XIcon,
 } from '@phosphor-icons/react';
 import { searchEngines, type SearchEngine } from '../browserState';
+import { ProfileAvatar } from '../../../components/ProfileAvatar';
 import { useBrowserLibrary, type BrowserCommand, type BrowserDownload } from '../browserLibrary';
 
 export type BrowserPanel = 'downloads' | 'groups' | 'settings' | 'help';
@@ -33,7 +34,7 @@ export function BrowserMenu({ menuRef, onAction, onClose, canUsePage, canShare, 
   return (
     <aside ref={menuRef} className="stiya-browser__command" aria-label="Browser menu">
       <header>
-        <div><img src={privateMode ? undefined : profile?.avatar || undefined} alt="" hidden={privateMode || !profile?.avatar} /><span>{privateMode ? 'Private browsing' : profile?.name || 'Stiya Browser'}</span></div>
+        <div>{!privateMode && profile && <ProfileAvatar alt="Profile photo" />}<span>{privateMode ? 'Private browsing' : profile?.name || 'Stiya Browser'}</span></div>
         <button ref={heading} type="button" aria-label="Close browser menu" onClick={onClose}><XIcon size={16} /></button>
       </header>
       <div className="stiya-browser__command-scroll">

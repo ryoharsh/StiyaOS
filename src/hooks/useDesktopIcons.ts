@@ -16,6 +16,26 @@ interface UseDesktopIconsOptions {
 
 export function useDesktopIcons({ icons: initialIcons, desktopEl, taskbarHeight }: UseDesktopIconsOptions) {
   const [icons, setIcons] = useState<MyApp[]>([]);
+  const [previousIcons, setPreviousIcons] = useState(initialIcons);
+  if (previousIcons !== initialIcons) {
+    setPreviousIcons(initialIcons);
+    const retained = icons.flatMap(icon => {
+      const app = initialIcons.find(app => app.id === icon.id);
+      return app ? [{ ...app, x: icon.x, y: icon.y }] : [];
+    });
+    const occupied = new Set(retained.map(icon => `${icon.x},${icon.y}`));
+    const rows = Math.max(1, Math.floor(((desktopEl?.clientHeight ?? window.innerHeight) - taskbarHeight - PAD_TOP) / GRID_Y));
+    for (const app of initialIcons) {
+      if (retained.some(icon => icon.id === app.id)) continue;
+      let slot = 0;
+      while (occupied.has(`${PAD_LEFT + Math.floor(slot / rows) * GRID_X},${PAD_TOP + slot % rows * GRID_Y}`)) slot++;
+      const x = PAD_LEFT + Math.floor(slot / rows) * GRID_X;
+      const y = PAD_TOP + slot % rows * GRID_Y;
+      occupied.add(`${x},${y}`);
+      retained.push({ ...app, x, y });
+    }
+    setIcons(retained);
+  }
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
 
@@ -52,7 +72,9 @@ export function useDesktopIcons({ icons: initialIcons, desktopEl, taskbarHeight 
   }, [desktopEl, initialIcons, taskbarHeight]);
 
   useEffect(() => {
-    if (desktopEl && icons.length === 0) autoArrange();
+    if (!desktopEl || icons.length !== 0) return;
+    const frame = requestAnimationFrame(autoArrange);
+    return () => cancelAnimationFrame(frame);
   }, [desktopEl, autoArrange, icons.length]);
 
   // ─── Snap to grid coordinates ────────────────────────────────────────────
@@ -71,7 +93,8 @@ export function useDesktopIcons({ icons: initialIcons, desktopEl, taskbarHeight 
       let next: Set<string>;
       if (e.ctrlKey || e.metaKey) {
         next = new Set(prev);
-        next.has(iconId) ? next.delete(iconId) : next.add(iconId);
+        if (next.has(iconId)) next.delete(iconId);
+        else next.add(iconId);
       } else if (prev.has(iconId)) {
         next = new Set(prev);
       } else {

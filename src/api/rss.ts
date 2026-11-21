@@ -13,10 +13,10 @@ export type RSSItem = {
 };
 
 export type FetchRssOptions = {
-    url?: string; // defaults to BBC Asia RSS
+    url?: string; // defaults to the NDTV trending-news feed
     retries?: number;
     timeoutMs?: number;
-    useProxyIfFailed?: boolean;
+    useProxyIfFailed?: boolean; // applies only to an explicitly configured proxyUrlBuilder
     cacheTtlMs?: number;
     cacheKey?: string;
     proxyUrlBuilder?: (url: string) => string;
@@ -37,80 +37,46 @@ function sleep(ms: number) {
     return new Promise((r) => setTimeout(r, ms));
 }
 
-/**
- * Browser-safe fetch with timeout.
- */
-async function fetchWithTimeout(url: string, timeoutMs = 8000, signal?: AbortSignal) {
+/** Read the body before clearing the timeout, so stalled downloads also abort. */
+async function fetchTextWithTimeout(url: string, timeoutMs: number) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
-        const mergedSignal = signal ?? controller.signal;
-        const res = await fetch(url, {
-            method: "GET",
-            headers: {
-                Accept: "application/rss+xml, application/xml, text/xml, */*",
-            },
-            signal: mergedSignal,
+        const response = await fetch(url, {
+            headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
+            signal: controller.signal,
         });
-        return res;
-    } finally {
-        window.clearTimeout(timer);
-    }
+        if (!response.ok) throw new Error(`The news feed returned HTTP ${response.status}. Please try again later.`);
+        return await response.text();
+    } finally { window.clearTimeout(timer); }
 }
 
-/**
- * Try Electron main-process IPC first (no CORS, no proxy, no rate limits).
- * Falls back to direct browser fetch, then to a public CORS proxy as a last
- * resort — only relevant when running outside Electron (e.g. browser preview).
- */
 async function fetchRssText(rawUrl: string, opts: FetchRssOptions = {}): Promise<string> {
-    const retries = opts.retries ?? 2;
     const timeoutMs = opts.timeoutMs ?? 8000;
-    const useProxyIfFailed = opts.useProxyIfFailed ?? true;
+    // Match the bridge exposed by preload. Never fall back to a third-party
+    // proxy after a desktop failure; preserve the actual feed error instead.
+    if (window.rssApi?.fetchRss) return window.rssApi.fetchRss(rawUrl);
 
-    // 1) Preferred path: Electron main process via IPC. Runs outside the
-    // renderer's browser context, so CORS never applies here at all.
-    if (typeof window !== "undefined" && window.rssApi?.fetchRss) {
-        try {
-            return await window.rssApi.fetchRss(rawUrl);
-        } catch (err) {
-            console.warn("[RSS] Electron IPC fetch failed, falling back to browser fetch:", err);
-            // fall through to browser fetch below
-        }
-    }
-
-    // 2) Browser fetch — will hit CORS if the target server doesn't send
-    // Access-Control-Allow-Origin. Works fine for CORS-friendly feeds.
-    let lastErr: unknown = null;
+    const url = new URL(rawUrl);
+    const local = url.origin === 'https://feeds.feedburner.com'
+        && url.pathname === '/ndtvnews-trending-news' && !url.search
+        && /^https?:$/.test(window.location.protocol);
+    const target = local ? '/api/rss/ndtvnews-trending-news' : rawUrl;
+    const retries = opts.retries ?? 2;
+    let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
-        try {
-            const res = await fetchWithTimeout(rawUrl, timeoutMs);
-            if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
-            return await res.text();
-        } catch (err) {
-            lastErr = err;
-            await sleep(400 * (attempt + 1));
+        try { return await fetchTextWithTimeout(target, timeoutMs); }
+        catch (error) {
+            lastError = error;
+            if (attempt < retries) await sleep(400 * (attempt + 1));
         }
     }
-
-    // 3) Last resort: public CORS proxy. Known to be unreliable (rate
-    // limited, occasional downtime) — only reached if window.rssApi isn't
-    // available AND direct fetch failed.
-    if (useProxyIfFailed) {
-        try {
-            const builder =
-                opts.proxyUrlBuilder ??
-                ((u: string) => `https://corsproxy.io?${encodeURIComponent(u)}`);
-            const proxyUrl = builder(rawUrl);
-            const res = await fetchWithTimeout(proxyUrl, timeoutMs);
-            if (!res.ok) throw new Error(`Proxy HTTP ${res.status} ${res.statusText}`);
-            return await res.text();
-        } catch (err) {
-            lastErr = err;
-        }
+    // An explicitly configured proxy can be used by deployments with their own
+    // endpoint. Normal requests never depend on a public CORS proxy.
+    if (opts.proxyUrlBuilder && opts.useProxyIfFailed !== false) {
+        return fetchTextWithTimeout(opts.proxyUrlBuilder(rawUrl), timeoutMs);
     }
-
-    throw lastErr ?? new Error("Unknown fetch error");
+    throw lastError ?? new Error('News is unavailable. Please try again later.');
 }
 
 /**
@@ -142,6 +108,7 @@ function parseRssXml(xml: string): RSSItem[] {
 
     const json = parser.parse(xml);
     const channel = json?.rss?.channel ?? json?.feed ?? null;
+    if (!channel) throw new Error('The news provider did not return a valid RSS or Atom feed.');
 
     let itemsRaw = [];
     if (Array.isArray(channel?.item)) itemsRaw = channel.item;

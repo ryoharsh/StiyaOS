@@ -24,6 +24,7 @@ export type ClearSiteData = { kind: 'site'; origin: string } | { kind: 'allSites
 declare global {
   interface Window {
     stiyaBrowser?: {
+      onOpenUrl?: (callback: (url: string) => void) => () => void;
       onDownloadFinished?: (callback: (download: { id: number; name: string; state: 'completed' | 'interrupted' }) => void) => () => void;
       onGuestAction: (callback: (guestId: number, action: { command: BrowserCommand } | { url: string }) => void) => () => void;
       disposePrivate?: (partition: string) => Promise<void>;

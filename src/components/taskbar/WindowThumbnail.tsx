@@ -1,3 +1,4 @@
+import { AppIcon } from '../AppIcon';
 import { useEffect, useRef } from 'react';
 import type { WindowInstance } from '../../types';
 import { copyWindowPreview } from './copyWindowPreview';
@@ -42,6 +43,6 @@ export function WindowThumbnail({ instance }: { instance: WindowInstance }) {
   }, [instanceId, size, state, restoreState, snap, windowOptions]);
 
   return <div className="stiya-taskbar-thumbnail" ref={frame} aria-hidden="true" inert>
-    <img src={instance.icon} alt="" />
+    <AppIcon src={instance.icon} alt="" />
   </div>;
 }

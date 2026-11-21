@@ -1,9 +1,11 @@
+import { AppIcon } from '../AppIcon';
 import React, { Suspense, memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { WindowInstance } from '../../types';
 import { WindowChromeContext } from './windowChrome';
 import { snapAt, type SnapTarget } from './windowGeometry';
 import { useStiyaSettings } from '../../store/useStiyaSettings';
 import type { WindowManager } from '../../hooks/useWindowManager';
+import { motion, useReducedMotion } from 'framer-motion';
 
 // Inline minimal SVG icons
 const IconMin = () => (
@@ -37,6 +39,8 @@ export const Window = memo(function Window({ instance, manager, constraintEl }: 
   const elRef = useRef<HTMLDivElement>(null);
   const pointerId = useRef<number | null>(null);
   const [isManipulating, setIsManipulating] = useState(false);
+  const reducedMotion = useStiyaSettings(store => store.preferences.reducedMotion);
+  const systemReducedMotion = useReducedMotion();
 
   // Core references for drag & resize operations
   const dragRef = useRef<{ startMouseX: number; startMouseY: number; startElX: number; startElY: number; detached: boolean; tiled: boolean; anchor: number } | null>(null);
@@ -226,7 +230,7 @@ export const Window = memo(function Window({ instance, manager, constraintEl }: 
     manager.toggleMaximize(instanceId);
   }, [instanceId, manager]);
 
-  const isMaximized = state === 'maximized';
+  const isMaximized = state === 'maximized' || state === 'minimized' && instance.restoreState === 'maximized';
   const close = () => manager.closeWindow(instanceId);
   const controls = (
     <div className="flex items-center gap-1.5">
@@ -266,17 +270,27 @@ export const Window = memo(function Window({ instance, manager, constraintEl }: 
 
   return (<>
     <div ref={preview} className="stiya-window-snap-preview" style={{ zIndex: zIndex + 1 }} aria-hidden />
-    <div
+    <motion.div
       ref={elRef}
       data-window-id={instanceId}
+      data-manipulating={isManipulating}
+      data-window-state={state}
+      inert={state === 'minimized' || state === 'closing'}
+      aria-hidden={state === 'minimized' || state === 'closing'}
+      initial={{ opacity: 0, scale: .94, y: 12 }}
+      animate={{
+        opacity: state === 'minimized' || state === 'closing' ? 0 : 1,
+        scale: state === 'minimized' ? .82 : state === 'closing' ? .96 : 1,
+        y: state === 'minimized' ? 48 : state === 'closing' ? 8 : 0,
+        visibility: 'visible',
+        transitionEnd: { visibility: state === 'minimized' ? 'hidden' : 'visible' },
+      }}
+      transition={{ duration: reducedMotion || systemReducedMotion ? 0 : state === 'closing' ? .16 : .24, ease: [.22, 1, .36, 1] }}
       data-window-layout={isMaximized ? 'maximized' : snap ?? 'floating'}
       className={[
         'window-app flex flex-col bg-white/90 backdrop-blur-2xl rounded-xl shadow-2xl overflow-hidden select-none',
-        'transition-[opacity,transform]',
-        state === 'opening' ? 'opacity-0 scale-95' : 'opacity-100 scale-100',
-        state === 'closing' ? 'opacity-0 scale-95' : '',
       ].join(' ')}
-      style={{ ...windowStyle, display: state === 'minimized' ? 'none' : undefined, transitionDuration: '150ms' }}
+      style={windowStyle}
       onPointerDown={() => manager.focusWindow(instanceId)}
     >
       {/* ─── Title Bar ─────────────────────────────────────────────────── */}
@@ -288,7 +302,7 @@ export const Window = memo(function Window({ instance, manager, constraintEl }: 
           onDoubleClick={onTitleBarDblClick}
         >
           <div className="flex items-center gap-2 pointer-events-none">
-            <img src={icon} alt={name} width={16} height={16} className="rounded" />
+            <AppIcon src={icon} alt={name} width={16} height={16} className="rounded" />
             <span className="text-xs font-medium text-gray-700">{name}</span>
           </div>
 
@@ -303,7 +317,7 @@ export const Window = memo(function Window({ instance, manager, constraintEl }: 
         {state === 'opening' ? loading : (
           <Suspense fallback={loading}>
             {windowOptions?.hideTitleBar && windowOptions.customControls ? (
-              <WindowChromeContext.Provider value={{ controls, titlePointerDown: onTitleBarPointerDown, toggleMaximize: onTitleBarDblClick, close, maximized: isMaximized }}>
+              <WindowChromeContext.Provider value={{ instanceId, controls, titlePointerDown: onTitleBarPointerDown, toggleMaximize: onTitleBarDblClick, close, maximized: isMaximized }}>
                 {component}
               </WindowChromeContext.Provider>
             ) : component}
@@ -327,7 +341,7 @@ export const Window = memo(function Window({ instance, manager, constraintEl }: 
           <div className="absolute bottom-0 left-0 w-3 h-3 cursor-sw-resize z-50" onPointerDown={(e) => onResizePointerDown(e, 'sw')} />
         </>
       )}
-    </div>
+    </motion.div>
   </>);
 }, (prev, next) => {
   const pi = prev.instance;

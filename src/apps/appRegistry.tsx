@@ -48,9 +48,24 @@ import VideoPlayer from "./videoPlayer/videoPlayer.tsx";
 import MusicPlayerApp from "./musicPlayer/musicPlayer.tsx";
 import GamesHubApp from "./gamesHub/gameHub.tsx";
 
+import { webApps, webAppIcon } from './webView/webAppCatalog';
+import type { AppDefinition } from '../types';
+
+const additionalWebApps: Record<string, AppDefinition> = Object.fromEntries(webApps.map(app => [app.id, {
+    id: app.id,
+    name: app.name,
+    defaultSize: { width: 1200, height: 760 },
+    icon: webAppIcon(app),
+    component: <WebViewApps url={app.url} />,
+    windowOptions: { minWidth: 480, minHeight: 400 },
+}]));
+
+// The registry exports app data rather than a React refresh boundary.
+// eslint-disable-next-line react-refresh/only-export-components
 const TerminalBox = lazy(() => import("./terminal/terminal.tsx"));
 
 export const appRegistry = {
+    ...additionalWebApps,
     // --- Core System Apps ---
     explorer: {
         id: "explorer",
@@ -296,7 +311,7 @@ export const appRegistry = {
     },
 };
 
-export const allApps: Record<string, any> = {
+export const allApps: Record<string, AppDefinition> = {
     ...appRegistry
 };
 

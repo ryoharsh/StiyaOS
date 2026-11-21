@@ -1,0 +1,110 @@
+/* Shared motion timings. Geometry remains immediate during pointer operations. */
+:root {
+  --stiya-motion-fast: 140ms;
+  --stiya-motion-standard: 220ms;
+  --stiya-motion-enter: 320ms;
+  --stiya-motion-ease: cubic-bezier(.22, 1, .36, 1);
+}
+
+.stiya-screen { width: 100%; height: 100%; }
+
+:where(button, a, input, select, textarea, [role="button"]) {
+  transition: background-color var(--stiya-motion-fast) ease,
+    color var(--stiya-motion-fast) ease, border-color var(--stiya-motion-fast) ease,
+    box-shadow var(--stiya-motion-fast) ease, opacity var(--stiya-motion-fast) ease;
+}
+
+:where(button:not(:disabled)):active { scale: .97; }
+:where(button) { transition-property: background-color, color, border-color, box-shadow, opacity, scale; }
+:where(input[type="checkbox"]) { transition: background-color var(--stiya-motion-fast), box-shadow var(--stiya-motion-fast); }
+
+.window-app {
+  transform-origin: 50% 75%;
+  transition: left var(--stiya-motion-standard) var(--stiya-motion-ease),
+    top var(--stiya-motion-standard) var(--stiya-motion-ease),
+    width var(--stiya-motion-standard) var(--stiya-motion-ease),
+    height var(--stiya-motion-standard) var(--stiya-motion-ease),
+    border-radius var(--stiya-motion-standard) ease, box-shadow var(--stiya-motion-standard) ease;
+}
+.window-app[data-manipulating="true"] { transition: none; }
+.window-app[data-window-state="closing"] { pointer-events: none; }
+
+.taskbar { animation: stiya-dock-enter 420ms var(--stiya-motion-ease) backwards; }
+.desktop-icon { animation: stiya-reveal var(--stiya-motion-enter) var(--stiya-motion-ease) backwards; }
+.desktop-icon > img { transition: transform var(--stiya-motion-standard) var(--stiya-motion-ease); }
+@media (hover: hover) {
+  .desktop-icon:hover > img { transform: translateY(-3px) scale(1.04); }
+}
+.desktop-icon:active > img { transform: scale(.94); }
+.stiya-display-dimmer { transition: opacity var(--stiya-motion-standard) ease; }
+
+.stiya-shell-panel {
+  transform-origin: bottom center;
+  transition: opacity var(--stiya-motion-standard) ease, transform var(--stiya-motion-standard) var(--stiya-motion-ease);
+}
+.stiya-shell-panel.win11-open { animation: stiya-panel-enter var(--stiya-motion-enter) var(--stiya-motion-ease) both; }
+.stiya-shell-panel.win11-close { animation: stiya-panel-exit 180ms ease-in both; }
+
+:is(.stiya-settings__main, .stiya-media__content, .store-content, .stiya-clock__main,
+  .stiya-games__content, .stiya-developer__content, .stiya-notes__empty-content,
+  .stiya-music__body, .stiya-video__body, .sti-explorer-content) {
+  animation: stiya-content-enter 260ms var(--stiya-motion-ease) backwards;
+}
+:is(.stiya-media__toast, .stiya-notes__toast, .stiya-taskbar-previews,
+  .stiya-browser__menu, .stiya-notes__menu, .sti-explorer-menu,
+  [role="dialog"], [role="alertdialog"]) {
+  animation: stiya-reveal var(--stiya-motion-standard) var(--stiya-motion-ease) backwards;
+}
+:is(.store-card, .stiya-settings__wallpapers button, .stiya-media__nav button,
+  .stiya-settings__nav button, .stiya-clock__sidebar nav button) {
+  transition: background-color var(--stiya-motion-fast) ease,
+    border-color var(--stiya-motion-fast) ease, box-shadow var(--stiya-motion-standard) ease,
+    scale var(--stiya-motion-fast) ease;
+}
+
+@keyframes stiya-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes stiya-content-enter {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes stiya-dock-enter {
+  from { opacity: 0; translate: 0 14px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes stiya-panel-enter {
+  from { opacity: 0; transform: translateY(16px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes stiya-panel-exit {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(10px) scale(.985); }
+}
+
+/* Cover CSS, Tailwind and existing onboarding/lock screen animations too. */
+html[data-stiya-reduced-motion="true"] *,
+html[data-stiya-reduced-motion="true"] *::before,
+html[data-stiya-reduced-motion="true"] *::after {
+  animation-duration: .01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+html[data-stiya-reduced-motion="true"] .desktop-icon > img { transform: none; }
+html[data-stiya-reduced-motion="true"] button { scale: 1; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  .desktop-icon > img { transform: none !important; }
+  button { scale: 1 !important; }
+}

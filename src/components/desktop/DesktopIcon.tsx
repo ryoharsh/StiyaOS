@@ -1,3 +1,4 @@
+import { AppIcon } from '../AppIcon';
 import { ICON_HEIGHT, ICON_WIDTH } from "../../utils/constant";
 
 export type MyApp = {
@@ -35,7 +36,7 @@ export function DesktopIcon({ icon, isSelected, onMouseDown, onDoubleClick }: De
             onDoubleClick={onDoubleClick}
             onMouseDown={onMouseDown}
         >
-            <img src={icon.icon} alt={icon.name} className="w-14 h-14 object-center pointer-events-none" draggable={false} />
+            <AppIcon src={icon.icon} alt={icon.name} className="w-14 h-14 object-center pointer-events-none" draggable={false} />
             <p className="text-white text-sm text-center pointer-events-none truncate w-full px-1">{icon.name}</p>
         </div>
     );

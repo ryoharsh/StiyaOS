@@ -12,9 +12,9 @@ export const wallpapers = [
 const storage = localforage.createInstance({ name: 'stiya-personalization' });
 export const maxWallpaperBytes = 12 * 1024 * 1024;
 
-export const readCustomWallpaper = () => storage.getItem<Blob>('wallpaper');
+export const readCustomWallpaper = (target: 'desktop' | 'lock' = 'desktop') => storage.getItem<Blob>(target === 'lock' ? 'lockWallpaper' : 'wallpaper');
 
-export async function saveCustomWallpaper(file: File) {
+export async function saveCustomWallpaper(file: File, target: 'desktop' | 'lock' = 'desktop') {
   if (!/^image\/(png|jpeg|webp|gif|avif|bmp)$/i.test(file.type)) throw new Error('Choose a PNG, JPEG, WebP, GIF, AVIF, or BMP image.');
   if (!file.size || file.size > maxWallpaperBytes) throw new Error('Choose an image under 12 MB.');
   try {
@@ -23,5 +23,5 @@ export async function saveCustomWallpaper(file: File) {
   } catch {
     throw new Error('This image could not be opened.');
   }
-  await storage.setItem('wallpaper', new Blob([file], { type: file.type }));
+  await storage.setItem(target === 'lock' ? 'lockWallpaper' : 'wallpaper', new Blob([file], { type: file.type }));
 }

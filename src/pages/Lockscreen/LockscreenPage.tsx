@@ -1,10 +1,15 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useEffectEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSetupStore } from "../../store/useSetupStore";
-import BACKGROUND from '../../assets/backgrounds/bg3.jpg';
+import { ProfileAvatar } from '../../components/ProfileAvatar';
 import WifiIcon from "../../components/WifiIcon";
 
+import { DesktopBackground } from '../../components/desktop/DesktopBackground';
+import { useStiyaSettings } from '../../store/useStiyaSettings';
+import { speak } from '../../utils/voiceController';
+
+interface BatteryStatus extends EventTarget { level: number }
 const PIN_LENGTH = 4;
 
 function PinDots({ length, filled }: { length: number; filled: number }) {
@@ -23,6 +28,9 @@ function PinDots({ length, filled }: { length: number; filled: number }) {
 export default function LockscreenPage() {
 
     const navigate = useNavigate();
+    const { lockClock, lockDate } = useStiyaSettings(state => state.preferences);
+    const loginTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (loginTimer.current) clearTimeout(loginTimer.current); }, []);
     const wizardData = useSetupStore((s) => s.wizardData);
 
     const [screenState, setScreenState] = useState<'locked' | 'keypad' | 'loading'>('locked');
@@ -37,18 +45,19 @@ export default function LockscreenPage() {
 
     const userName = wizardData.pcName;
     const savedPinCode = wizardData?.pin;
-    const avatar = wizardData?.auth?.avatar;
 
     useEffect(() => {
-        let battery: any;
-        if ('getBattery' in navigator) {
-            (navigator as any).getBattery().then((b: any) => {
-                battery = b;
-                setBatteryLevel(Math.round(b.level * 100));
-                battery.addEventListener('levelchange', () => setBatteryLevel(Math.round(b.level * 100)));
-            });
-        }
-        return () => battery?.removeEventListener('levelchange', () => { });
+        let battery: BatteryStatus | undefined;
+        let disposed = false;
+        const updateBattery = () => { if (battery) setBatteryLevel(Math.round(battery.level * 100)); };
+        const getBattery = (navigator as Navigator & { getBattery?: () => Promise<BatteryStatus> }).getBattery;
+        void getBattery?.call(navigator).then(value => {
+            if (disposed) return;
+            battery = value;
+            updateBattery();
+            battery.addEventListener('levelchange', updateBattery);
+        }).catch(() => {});
+        return () => { disposed = true; battery?.removeEventListener('levelchange', updateBattery); };
     }, []);
 
     useEffect(() => {
@@ -68,23 +77,15 @@ export default function LockscreenPage() {
         checkNetwork();
         const netTimer = setInterval(checkNetwork, 4000);
 
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (screenState === 'loading') return;
-            if (screenState === 'locked') return setScreenState('keypad');
-            if (!isNaN(Number(e.key)) && e.key !== ' ') handleDigitPress(e.key);
-            else if (e.key === 'Backspace') handleBackspace();
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
         window.speechSynthesis?.getVoices();
 
         return () => {
             clearInterval(timer);
             clearInterval(netTimer);
-            window.removeEventListener('keydown', handleKeyDown);
-            window.speechSynthesis.cancel();
+
+
         };
-    }, [screenState, pin]);
+    }, []);
 
     useEffect(() => {
         if (screenState !== 'keypad') return;
@@ -96,11 +97,11 @@ export default function LockscreenPage() {
         const evts: (keyof WindowEventMap)[] = ['mousemove', 'mousedown', 'keydown', 'touchstart'];
         evts.forEach(e => window.addEventListener(e, resetLock));
         resetLock();
-        return () => evts.forEach(e => window.removeEventListener(e, resetLock));
+        return () => { clearTimeout(inactivityTimer); evts.forEach(e => window.removeEventListener(e, resetLock)); };
     }, [screenState]);
 
     const handleDigitPress = (digit: string) => {
-        if (screenState === 'loading') return;
+        if (screenState === 'loading' || loginTimer.current) return;
         const idx = pin.findIndex(d => d === '');
         if (idx === -1) return;
         const newPin = [...pin];
@@ -109,7 +110,10 @@ export default function LockscreenPage() {
         if (newPin.join('').length === PIN_LENGTH) {
             if (newPin.join('') === savedPinCode) {
                 setScreenState('loading'); // 👈 State switched to loader instantly
-                setTimeout(() => { navigate('/desktop'); }, 1500);
+                if (useStiyaSettings.getState().preferences.loginGreeting) {
+                    speak(`Welcome, ${wizardData.auth?.name || userName || 'user'}.`);
+                }
+                loginTimer.current = setTimeout(() => { navigate('/desktop'); }, 1500);
             } else {
                 setShake(true);
                 setTimeout(() => setShake(false), 400);
@@ -123,12 +127,25 @@ export default function LockscreenPage() {
         if (lastIdx < PIN_LENGTH) { const newPin = [...pin]; newPin[lastIdx] = ''; setPin(newPin); }
     };
 
+    const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
+        if (screenState === 'loading' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+        if (screenState === 'locked') setScreenState('keypad');
+        if (/^[0-9]$/.test(event.key)) { event.preventDefault(); handleDigitPress(event.key); }
+        else if (event.key === 'Backspace') { event.preventDefault(); handleBackspace(); }
+        else if (event.key === 'Escape') { setScreenState('locked'); setPin(new Array(PIN_LENGTH).fill('')); }
+    });
+
+    useEffect(() => {
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
     return (
         <div
             className="w-screen h-screen select-none overflow-hidden relative font-sans flex flex-col justify-between items-center bg-cover bg-center transition-all duration-700 p-12 text-white"
-            style={{ backgroundImage: `url(${BACKGROUND})` }}
             onClick={() => screenState === 'locked' && setScreenState('keypad')}
         >
+            <DesktopBackground target="lock" />
             <div className="absolute top-5 right-7 flex items-center gap-3 opacity-90 text-[13px] font-medium tracking-wide z-10 drop-shadow-sm">
                 <span className="flex items-center gap-1.5 cursor-default">
                     <span className="text-[12px] opacity-85 font-medium">{wifiConnected ? wifiName : 'Disconnected'}</span>
@@ -150,8 +167,8 @@ export default function LockscreenPage() {
                         key="clock" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35 }}
                         className="flex flex-col items-center text-center mt-10 z-10 drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)]"
                     >
-                        <h1 className="text-9xl mt-30 font-medium tracking-tight">{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</h1>
-                        <p className="text-lg tracking-wide opacity-90 mt-3">{time.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+                        {lockClock && <h1 className="text-9xl mt-30 font-medium tracking-tight">{time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</h1>}
+                        {lockDate && <p className="text-lg tracking-wide opacity-90 mt-3">{time.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>}
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -169,7 +186,7 @@ export default function LockscreenPage() {
                     {screenState === 'keypad' && (
                         <motion.div key="active" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.25 }} className="flex flex-col items-center w-full z-10 absolute inset-0 translate-y-40" onClick={e => e.stopPropagation()}>
                             <div className="w-28 h-28 rounded-full border border-white/30 flex items-center justify-center shadow-2xl mb-3 overflow-hidden ring-4 ring-white/10">
-                            <img src={avatar || BACKGROUND} className="w-full h-full object-cover" alt={userName} /></div>
+                            <ProfileAvatar className="w-full h-full object-cover" alt={userName} /></div>
                             <h2 className="text-xl font-medium tracking-wide mb-6 mt-2 text-white/90">{userName}</h2>
                             <motion.div animate={shake ? { x: [0, -8, 8, -8, 0] } : { x: 0 }} transition={{ duration: 0.4 }} className="mb-10 mt-10">
                                 <PinDots length={PIN_LENGTH} filled={pin.filter(d => d !== '').length} />

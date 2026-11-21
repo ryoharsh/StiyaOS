@@ -2,7 +2,9 @@ import * as os from 'os';
 import fs from 'fs';
 import { scanNetworks, connectWifi, disconnectWifi, getWifiStatus } from './wifi.js';
 import { createLocalFileService } from './localFiles.js';
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, session, shell, webContents } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, session, shell, webContents } from 'electron';
+import { fetchRssFeed } from './rss.js';
+import { routeWindowOpens, webLink } from './linkRouting.js';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 const browserPartition = 'persist:webcontent';
@@ -99,8 +101,17 @@ function setupDownloads(browserSession, notifyDesktop) {
 
 function setupBrowserGuests(contents) {
   browserHosts.add(contents);
+  routeWindowOpens(contents, url => contents.send('stiya-browser:open-url', url));
+  contents.on('will-navigate', (event, address) => {
+    const url = webLink(typeof address === 'string' ? address : event.url);
+    if (!url) return;
+    const current = new URL(contents.getURL());
+    if (current.protocol !== 'file:' && current.origin === new URL(url).origin) return;
+    event.preventDefault();
+    contents.send('stiya-browser:open-url', url);
+  });
   contents.on('will-attach-webview', (event, preferences, params) => {
-    if (params.partition !== browserPartition && !/^stiya-private-[a-z0-9]+$/i.test(params.partition)) return;
+    if (params.partition !== browserPartition && !/^stiya-private-[a-z0-9]{10,}$/i.test(params.partition)) return;
     if (!browserPageAllowed(params.src)) {
       event.preventDefault();
       return;
@@ -113,14 +124,13 @@ function setupBrowserGuests(contents) {
   });
 
   contents.on('did-attach-webview', (_event, guest) => {
-    if (!browserDownloads.has(guest.session)) return;
-
-    guest.setWindowOpenHandler(({ url }) => {
-      if (url !== 'about:blank' && browserPageAllowed(url)) {
+    const browserGuest = browserDownloads.has(guest.session);
+    routeWindowOpens(guest, url => {
+      if (browserGuest) {
         contents.send('stiya-browser:guest-action', guest.id, { url });
-      }
-      return { action: 'deny' };
+      } else contents.send('stiya-browser:open-url', url);
     });
+    if (!browserGuest) return;
 
     const limitNavigation = event => {
       if (event.isMainFrame && !browserPageAllowed(event.url)) event.preventDefault();
@@ -299,32 +309,9 @@ ipcMain.handle('network:status', async (event) => {
   return { ethernetConnected: getEthernetStatus(), ...status };
 });
 
-ipcMain.handle("fetch-rss", async (_event, feedUrl) => {
-    return new Promise((resolve, reject) => {
-        const request = net.request(feedUrl);
-        let body = "";
- 
-        request.on("response", (response) => {
-            if (response.statusCode < 200 || response.statusCode >= 300) {
-                reject(new Error(`RSS fetch failed: HTTP ${response.statusCode} for ${feedUrl}`));
-                return;
-            }
- 
-            response.on("data", (chunk) => {
-                body += chunk.toString();
-            });
- 
-            response.on("end", () => {
-                resolve(body);
-            });
-        });
- 
-        request.on("error", (err) => {
-            reject(new Error(`RSS fetch network error for ${feedUrl}: ${err.message}`));
-        });
- 
-        request.end();
-    });
+ipcMain.handle('fetch-rss', (event, feedUrl) => {
+  requireDesktopFrame(event);
+  return fetchRssFeed(url => net.request(url), feedUrl);
 });
 
 // App Lifecycle

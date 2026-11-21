@@ -1,3 +1,4 @@
+import { AppIcon } from '../../components/AppIcon';
 import { isValidElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -15,6 +16,9 @@ import type { NetworkStatus } from '../../types';
 import { MediaHeader, MediaToast } from '../media/MediaUI';
 import { settingsSections, type SettingsSection } from './settingsSections';
 import './settings.css';
+import { ProfileAvatar } from '../../components/ProfileAvatar';
+import { useAccountAvatar, useProfileAvatars } from '../../store/useProfileAvatar';
+import { defaultProfileAvatar, profileAccountKey, readProfileAvatar } from '../../utils/profileAvatar';
 
 const icons = {
   personalization: ImageIcon, desktop: DesktopIcon, taskbar: SquaresFourIcon, windows: AppWindowIcon,
@@ -53,9 +57,10 @@ function Options<K extends keyof StiyaPreferences>({ name, label, options }: {
 }
 
 function Personalization() {
-  const { accent, wallpaper, wallpaperColor } = useStiyaSettings(state => state.preferences);
+  const { accent, wallpaper, wallpaperColor, lockWallpaper, lockWallpaperColor } = useStiyaSettings(state => state.preferences);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
+  const lockInputRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const { update, activateCustomWallpaper } = useStiyaSettings.getState();
 
@@ -108,6 +113,46 @@ function Personalization() {
       {error && <p className="stiya-settings__error" role="alert">{error}</p>}
       <Options name="wallpaperFit" label="Picture fit" options={[{ value: 'cover', label: 'Fill' }, { value: 'contain', label: 'Fit' }, { value: 'fill', label: 'Stretch' }]} />
     </Group>
+    <Group title="Lock screen background">
+      <div className="stiya-settings__wallpapers">
+        {wallpapers.map(item => <button type="button" aria-pressed={lockWallpaper === item.id} key={item.id} onClick={() => update('lockWallpaper', item.id)}>
+          <img src={item.src} alt="" /><span>{item.name}</span>
+        </button>)}
+      </div>
+      <div className="stiya-settings__row">
+        <span><strong>Solid color</strong><small>Choose a color for the lock screen background.</small></span>
+        <input type="color" aria-label="Lock screen background color" value={lockWallpaperColor} onChange={event => {
+          update('lockWallpaperColor', event.target.value);
+          update('lockWallpaper', 'solid');
+        }} />
+        <button type="button" className="stiya-media__button" aria-pressed={lockWallpaper === 'solid'} onClick={() => update('lockWallpaper', 'solid')}>Use color</button>
+      </div>
+      <div className="stiya-settings__row">
+        <span><strong>Custom wallpaper</strong><small>{lockWallpaper === 'custom' ? 'Custom image is selected.' : 'Select an image from this device.'}</small></span>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp" hidden ref={lockInputRef} onChange={async event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (!file) return;
+          setWorking(true);
+          setError('');
+          try {
+            await saveCustomWallpaper(file, 'lock');
+            activateCustomWallpaper('lock');
+          } catch (failure) {
+            setError(failure instanceof Error ? failure.message : 'Could not save this wallpaper.');
+          } finally {
+            setWorking(false);
+          }
+        }} />
+        <button type="button" className="stiya-media__button" disabled={working} onClick={() => lockInputRef.current?.click()}>
+          <UploadSimpleIcon size={16} aria-hidden />{working ? 'Saving…' : 'Choose image'}
+        </button>
+      </div>
+      {error && <p className="stiya-settings__error" role="alert">{error}</p>}
+      <Options name="lockWallpaperFit" label="Lock screen picture fit" options={[{ value: 'cover', label: 'Fill' }, { value: 'contain', label: 'Fit' }, { value: 'fill', label: 'Stretch' }]} />
+      <Toggle name="lockClock" label="Lock screen clock" />
+      <Toggle name="lockDate" label="Lock screen date" />
+    </Group>
   </>;
 }
 
@@ -135,7 +180,7 @@ function TaskbarSettings() {
               const store = useStiyaSettings.getState();
               const current = store.preferences.pinnedApps ?? defaultPinnedApps;
               store.update('pinnedApps', current.includes(app.id) ? current.filter(id => id !== app.id) : [...current, app.id]);
-            }}><img src={app.icon} alt="" /><span>{app.name}</span></button></li>;
+            }}><AppIcon src={app.icon} alt="" /><span>{app.name}</span></button></li>;
         })}
       </ul>
     </Group>
@@ -195,6 +240,23 @@ function AccountSettings({ notify }: { notify: (type: 'success' | 'error', messa
   const [draft, setDraft] = useState<string | null>(null);
   const name = draft ?? pcName;
   const deviceNameId = useId();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [photoWorking, setPhotoWorking] = useState(false);
+  const avatar = useAccountAvatar();
+
+  async function changePhoto(file: File) {
+    const account = profileAccountKey(auth);
+    if (!account) return;
+    setPhotoWorking(true);
+    try {
+      const photo = await readProfileAvatar(file);
+      if (profileAccountKey(useSetupStore.getState().wizardData.auth) !== account) throw new Error('Sign in to the same account before saving this photo.');
+      useProfileAvatars.getState().setAvatar(account, photo);
+      notify('success', 'Profile photo saved.');
+    } catch (error) {
+      notify('error', error instanceof Error ? error.message : 'Could not save your profile photo.');
+    } finally { setPhotoWorking(false); }
+  }
 
   async function signOut() {
     setSubmitted(true);
@@ -226,6 +288,22 @@ function AccountSettings({ notify }: { notify: (type: 'success' | 'error', messa
     </Group>
     <Group title="Stiya account">
       {auth ? <>
+        <div className="stiya-settings__row stiya-settings__profile">
+          <ProfileAvatar className="stiya-settings__avatar" width={64} height={64} alt={`${auth.name || auth.username}'s profile photo`} />
+          <span><strong>Profile photo</strong><small>Shown across StiyaOS. Saved for this account on this device.</small></span>
+          <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled={photoWorking} onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void changePhoto(file);
+          }} />
+          <button type="button" className="stiya-media__button" disabled={photoWorking} onClick={() => photoInput.current?.click()}>{photoWorking ? 'Saving photo…' : 'Change photo'}</button>
+          <button type="button" className="stiya-media__button" disabled={photoWorking || avatar === defaultProfileAvatar} onClick={() => {
+            const account = profileAccountKey(auth);
+            if (!account) return;
+            try { useProfileAvatars.getState().setAvatar(account, null); notify('success', 'Profile photo removed.'); }
+            catch { notify('error', 'Could not remove your profile photo.'); }
+          }}>Remove photo</button>
+        </div>
         <div className="stiya-settings__row"><span><strong>{auth.name || auth.username}</strong><small>{auth.email}</small></span></div>
         <div className="stiya-settings__row"><strong>Password recovery</strong><button type="button" className="stiya-media__button" onClick={() => navigate('/forgotPassword')}>Open recovery</button></div>
         <div className="stiya-settings__row">
@@ -289,6 +367,7 @@ export default function Settings({ initialSection = 'personalization' }: { initi
       <div className="stiya-settings__row"><strong>Device time zone</strong><span>{Intl.DateTimeFormat().resolvedOptions().timeZone}</span></div>
     </Group>,
     notifications: <>
+      <Group title="Login"><Toggle name="loginGreeting" label="Welcome voice on login" description="Say welcome with your name after unlocking." /></Group>
       <Group title="Clock">
         <Toggle name="clockBanners" label="Alarm and timer banners" description="Show an alert on the desktop when an alarm or timer finishes." />
         <Toggle name="clockSounds" label="Alarm and timer sounds" />

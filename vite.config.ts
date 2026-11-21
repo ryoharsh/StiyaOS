@@ -3,6 +3,17 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import electron from 'vite-plugin-electron/simple'
 
+// Fixed upstream: browser previews can read the same feed without CORS proxies.
+const rssProxy = {
+  '/api/rss/ndtvnews-trending-news': {
+    target: 'https://feeds.feedburner.com',
+    changeOrigin: true,
+    rewrite: () => '/ndtvnews-trending-news',
+    timeout: 8000,
+    proxyTimeout: 8000,
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
@@ -27,13 +38,6 @@ export default defineConfig({
       },
     }),
   ],
-  server: {
-    proxy: {
-      '/api/rss': {
-        target: 'https://feeds.bbci.co.uk',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/rss/, '')
-      }
-    }
-  }
+  server: { proxy: rssProxy },
+  preview: { proxy: rssProxy },
 })

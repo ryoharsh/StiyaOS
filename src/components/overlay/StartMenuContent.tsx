@@ -1,3 +1,4 @@
+import { AppIcon } from '../AppIcon';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeftIcon, ArrowRightIcon, ClockCounterClockwiseIcon, PushPinIcon, SquaresFourIcon } from '@phosphor-icons/react';
 import type { AppDefinition } from '../../types';
@@ -128,7 +129,7 @@ export function StartMenuContent({ allApps, onAppClick, onClose }: {
           : <div className="space-y-0.5" ref={resultsList}>
             {results.map(result => <button type="button" key={result.group + result.id} onClick={result.open}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/60 focus-visible:bg-white/60 transition-colors text-left">
-              <img src={result.icon} alt="" className="w-9 h-9 shrink-0" />
+              <AppIcon src={result.icon} alt="" className="w-9 h-9 shrink-0" />
               <span className="text-sm text-gray-800 truncate flex-1">{result.name}</span>
               <span className="text-xs text-gray-500">{result.group}</span>
             </button>)}
@@ -143,7 +144,7 @@ export function StartMenuContent({ allApps, onAppClick, onClose }: {
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1">
           {pinnedApps.map(app => <button type="button" key={app.id} onClick={() => openApp(app.id)}
             className="flex flex-col items-center gap-1.5 p-2 rounded-xl hover:bg-white/60 transition-colors min-w-0">
-            <img src={app.icon} alt="" className="w-10 h-10" />
+            <AppIcon src={app.icon} alt="" className="w-10 h-10" />
             <span className="text-xs text-gray-800 text-center line-clamp-1 w-full">{app.name}</span>
           </button>)}
         </div>
@@ -170,7 +171,7 @@ export function StartMenuContent({ allApps, onAppClick, onClose }: {
           <p className="text-xs font-semibold text-gray-950 px-3 py-2">{letter}</p>
           {list.map(app => <div key={app.id} className="relative group mb-2">
             <button type="button" onClick={() => openApp(app.id)} className="w-full flex items-center gap-3 px-3 py-2 pr-11 rounded-xl hover:bg-white/60 transition-colors text-left">
-              <img src={app.icon} alt="" className="w-10 h-10" />
+              <AppIcon src={app.icon} alt="" className="w-10 h-10" />
               <span className="text-sm text-gray-800">{app.name}</span>
             </button>
             <button type="button" aria-pressed={pins.includes(app.id)} aria-label={'Pin ' + app.name + ' to Start'}
@@ -181,7 +182,7 @@ export function StartMenuContent({ allApps, onAppClick, onClose }: {
           </div>)}
         </div>) : recentApps.length > 0 ? recentApps.map(app => <button type="button" key={app.id} onClick={() => openApp(app.id)}
           className="w-full flex items-center gap-3 px-3 py-2 mb-2 rounded-xl hover:bg-white/60 transition-colors text-left">
-          <img src={app.icon} alt="" className="w-10 h-10" /><span className="text-sm text-gray-800">{app.name}</span>
+          <AppIcon src={app.icon} alt="" className="w-10 h-10" /><span className="text-sm text-gray-800">{app.name}</span>
         </button>) : <p className="text-sm text-gray-400 text-center py-8">Recently opened apps will appear here.</p>}
       </>}
     </div>

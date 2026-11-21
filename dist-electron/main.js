@@ -2,13 +2,14 @@ import { createRequire } from "node:module";
 import * as os from "os";
 import fs from "fs";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, open, readdir, realpath, rm, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
+import { basename, extname, join } from "node:path";
+import { setTimeout as setTimeout$1 } from "node:timers/promises";
 import { promisify } from "node:util";
 import { dirname, join as join$1 } from "path";
-import { BrowserWindow, app, dialog, globalShortcut, ipcMain, session, webContents } from "electron";
+import { constants } from "node:fs";
+import { BrowserWindow, app, dialog, globalShortcut, ipcMain, net, session, shell, webContents } from "electron";
 import { fileURLToPath } from "url";
 //#region \0rolldown/runtime.js
 var __create = Object.create;
@@ -899,12 +900,12 @@ var import_wifi = /* @__PURE__ */ __toESM((/* @__PURE__ */ __commonJSMin(((expor
 		throw new Error("ERROR : use init before");
 	};
 })))(), 1);
-var exec = promisify(execFile);
+var exec$1 = promisify(execFile);
 var windows = process.platform === "win32";
 var linux = process.platform === "linux";
 import_wifi.init({ iface: null });
 async function run(file, args) {
-	const { stdout } = await exec(file, args, {
+	const { stdout } = await exec$1(file, args, {
 		windowsHide: true,
 		timeout: 12e3
 	});
@@ -1047,7 +1048,7 @@ async function connectWindows(ssid, password) {
 async function waitForConnection(matches, message) {
 	for (let attempt = 0; attempt < 10; attempt++) {
 		if (matches(await currentConnection())) return;
-		await setTimeout(750);
+		await setTimeout$1(750);
 	}
 	throw new Error(message);
 }
@@ -1110,6 +1111,282 @@ function disconnectWifi() {
 	}, "Could not disconnect from Wi-Fi.");
 }
 //#endregion
+//#region electron/localFiles.js
+var exec = promisify(execFile);
+var previewLimit = 64 * 1024 * 1024;
+var mimeTypes = new Map(Object.entries({
+	avif: "image/avif",
+	bmp: "image/bmp",
+	gif: "image/gif",
+	ico: "image/x-icon",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	png: "image/png",
+	svg: "image/svg+xml",
+	webp: "image/webp",
+	flac: "audio/flac",
+	m4a: "audio/mp4",
+	mp3: "audio/mpeg",
+	oga: "audio/ogg",
+	opus: "audio/opus",
+	wav: "audio/wav",
+	mp4: "video/mp4",
+	webm: "video/webm",
+	txt: "text/plain",
+	md: "text/markdown",
+	json: "application/json"
+}));
+var LocalFileError = class extends Error {};
+function visibleName(name) {
+	return typeof name === "string" && name.length > 0 && !name.startsWith(".") && !/[\/\\\x00-\x1f\x7f]/.test(name);
+}
+function validateName(name) {
+	if (!visibleName(name) || Buffer.byteLength(name) > 255) throw new LocalFileError("Enter a valid name for a visible file or folder.");
+}
+function idFor(parts) {
+	return parts.length ? "home:" + parts.join("/") : "root";
+}
+function partsFor(id) {
+	if (id === "root" || id === null) return [];
+	if (typeof id !== "string" || !id.startsWith("home:") || id.length > 8192) throw new LocalFileError("This location is outside Home.");
+	const parts = id.slice(5).split("/");
+	parts.forEach(validateName);
+	return parts;
+}
+function mimeType(name) {
+	return mimeTypes.get(extname(name).slice(1).toLowerCase()) ?? "application/octet-stream";
+}
+function describe(parts, stat) {
+	const name = parts.at(-1);
+	const parent = parts.length > 1 ? idFor(parts.slice(0, -1)) : null;
+	const common = {
+		_id: idFor(parts),
+		name,
+		owner: "",
+		createdAt: stat.birthtime.toISOString(),
+		updatedAt: stat.mtime.toISOString()
+	};
+	if (stat.isDirectory()) return {
+		...common,
+		parent
+	};
+	return {
+		...common,
+		originalName: name,
+		mimeType: mimeType(name),
+		size: stat.size,
+		diskPath: "",
+		folder: parent
+	};
+}
+function createLocalFileService({ home, pickFile, pickDestination, trashItem }) {
+	async function resolveEntry(id, kind) {
+		const parts = partsFor(id);
+		const path = join(await realpath(home), ...parts);
+		if (await realpath(path) !== path) throw new LocalFileError("Symbolic links are unavailable in Home.");
+		const stat = await lstat(path);
+		if (kind === "folder" ? !stat.isDirectory() : !stat.isFile()) throw new LocalFileError(kind === "folder" ? "This is not a folder." : "This is not a regular file.");
+		return {
+			parts,
+			path,
+			stat
+		};
+	}
+	async function existingEntry(id, kind) {
+		const entry = await resolveEntry(id, kind);
+		if (!entry.parts.length) throw new LocalFileError("Home cannot be changed.");
+		return entry;
+	}
+	const operations = {
+		async list({ id }) {
+			const { path, parts } = await resolveEntry(id, "folder");
+			const entries = await readdir(path, { withFileTypes: true });
+			const folders = [], files = [];
+			for (const entry of entries) {
+				if (!visibleName(entry.name) || !entry.isDirectory() && !entry.isFile()) continue;
+				const item = [...parts, entry.name];
+				const stat = await lstat(join(path, entry.name)).catch((error) => {
+					if (error.code !== "ENOENT") throw error;
+					return null;
+				});
+				if (stat?.isDirectory()) folders.push(describe(item, stat));
+				if (stat?.isFile()) files.push(describe(item, stat));
+			}
+			const byName = (left, right) => left.name.localeCompare(right.name, void 0, { numeric: true });
+			return {
+				folders: folders.sort(byName),
+				files: files.sort(byName)
+			};
+		},
+		async create({ parent, name }) {
+			validateName(name);
+			const folder = await resolveEntry(parent, "folder");
+			const path = join(folder.path, name);
+			await mkdir(path);
+			return describe([...folder.parts, name], await lstat(path));
+		},
+		async rename({ id, kind, name }) {
+			validateName(name);
+			const entry = await existingEntry(id, kind);
+			if (name === entry.parts.at(-1)) return describe(entry.parts, entry.stat);
+			const parent = await resolveEntry(idFor(entry.parts.slice(0, -1)), "folder");
+			const target = join(parent.path, name);
+			if (await lstat(target).then(() => true, (error) => {
+				if (error.code !== "ENOENT") throw error;
+				return false;
+			})) throw new LocalFileError("A file or folder with that name already exists.");
+			await exec("/usr/bin/mv", [
+				"--no-clobber",
+				"--no-target-directory",
+				"--",
+				entry.path,
+				target
+			], { timeout: 5e3 });
+			if (await lstat(entry.path).then(() => true, (error) => {
+				if (error.code !== "ENOENT") throw error;
+				return false;
+			})) throw new LocalFileError("A file or folder with that name already exists.");
+			return describe([...parent.parts, name], await lstat(target));
+		},
+		async trash({ id, kind }) {
+			await trashItem((await existingEntry(id, kind)).path);
+			return null;
+		},
+		async read({ id }) {
+			const entry = await existingEntry(id, "file");
+			const file = await open(entry.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+			try {
+				const stat = await file.stat();
+				if (!stat.isFile()) throw new LocalFileError("This is not a regular file.");
+				if (stat.size > previewLimit) throw new LocalFileError("This file is too large to preview. Use Save a Copy.");
+				const buffer = Buffer.alloc(stat.size);
+				let offset = 0;
+				while (offset < buffer.length) {
+					const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset);
+					if (!bytesRead) break;
+					offset += bytesRead;
+				}
+				return {
+					bytes: new Uint8Array(buffer.buffer, buffer.byteOffset, offset),
+					mimeType: mimeType(entry.parts.at(-1))
+				};
+			} finally {
+				await file.close();
+			}
+		},
+		async import({ folder }, event) {
+			const from = await pickFile(event);
+			if (!from) return null;
+			const name = basename(from);
+			validateName(name);
+			if (!(await lstat(from)).isFile()) throw new LocalFileError("Choose a regular file to import.");
+			const into = await resolveEntry(folder, "folder");
+			const destination = join(into.path, name);
+			await copyFile(from, destination, constants.COPYFILE_EXCL);
+			return describe([...into.parts, name], await lstat(destination));
+		},
+		async saveCopy({ id }, event) {
+			const destination = await pickDestination(event, (await existingEntry(id, "file")).parts.at(-1));
+			if (!destination) return false;
+			await copyFile((await existingEntry(id, "file")).path, destination, constants.COPYFILE_EXCL);
+			return true;
+		}
+	};
+	return async function operate(command, args, event) {
+		try {
+			if (!Object.hasOwn(operations, command) || !args || typeof args !== "object") throw new LocalFileError("Unsupported file operation.");
+			if ((command === "rename" || command === "trash") && args.kind !== "file" && args.kind !== "folder") throw new LocalFileError("Unsupported file type.");
+			return {
+				success: true,
+				data: await operations[command](args, event),
+				error: null
+			};
+		} catch (error) {
+			let message = "The filesystem could not complete this operation.";
+			if (error instanceof LocalFileError) message = error.message;
+			else if (error.code === "ENOENT") message = "This file or folder no longer exists.";
+			else if (error.code === "EEXIST") message = "A file or folder with that name already exists.";
+			else if (error.code === "EACCES" || error.code === "EPERM") message = "Linux denied access to this location.";
+			else if (error.code === "ENOSPC") message = "This drive has no free space.";
+			else if (command === "trash") message = "This item could not be moved to Trash.";
+			return {
+				success: false,
+				data: null,
+				error: message
+			};
+		}
+	};
+}
+//#endregion
+//#region electron/rss.js
+function fetchRssFeed(createRequest, feedUrl, timeoutMs = 8e3) {
+	let url;
+	try {
+		url = new URL(feedUrl);
+	} catch {
+		return Promise.reject(/* @__PURE__ */ new Error("Invalid RSS feed address."));
+	}
+	if (url.protocol !== "https:" || url.username || url.password) return Promise.reject(/* @__PURE__ */ new Error("RSS feeds must use an HTTPS address without credentials."));
+	return new Promise((resolve, reject) => {
+		const request = createRequest(url.href);
+		const chunks = [];
+		let bytes = 0;
+		let settled = false;
+		const finish = (error, text) => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			if (error) reject(error);
+			else resolve(text);
+		};
+		const timer = setTimeout(() => {
+			finish(/* @__PURE__ */ new Error("The news feed request timed out. Please try again."));
+			request.abort();
+		}, timeoutMs);
+		request.setHeader("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+		request.on("response", (response) => {
+			if (response.statusCode < 200 || response.statusCode >= 300) {
+				finish(/* @__PURE__ */ new Error(`The news feed returned HTTP ${response.statusCode}. Please try again later.`));
+				request.abort();
+				return;
+			}
+			response.on("data", (chunk) => {
+				if (settled) return;
+				const buffer = Buffer.from(chunk);
+				bytes += buffer.length;
+				if (bytes > 2 * 1024 * 1024) {
+					finish(/* @__PURE__ */ new Error("The news feed response is too large."));
+					request.abort();
+					return;
+				}
+				chunks.push(buffer);
+			});
+			response.on("end", () => finish(null, Buffer.concat(chunks).toString("utf8")));
+			response.on("error", () => finish(/* @__PURE__ */ new Error("The news feed response was interrupted.")));
+			response.on("aborted", () => finish(/* @__PURE__ */ new Error("The news feed response was interrupted.")));
+		});
+		request.on("error", () => finish(/* @__PURE__ */ new Error("Could not connect to the news feed. Check your connection and try again.")));
+		request.end();
+	});
+}
+//#endregion
+//#region electron/linkRouting.js
+function webLink(address) {
+	try {
+		const url = new URL(address);
+		return (url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password ? url.href : null;
+	} catch {
+		return null;
+	}
+}
+function routeWindowOpens(source, openUrl) {
+	source.setWindowOpenHandler(({ url }) => {
+		const address = webLink(url);
+		if (address) openUrl(address);
+		return { action: "deny" };
+	});
+}
+//#endregion
 //#region electron/main.js
 var browserPartition = "persist:webcontent";
 var browserHosts = /* @__PURE__ */ new WeakSet();
@@ -1117,6 +1394,7 @@ var browserSessions = /* @__PURE__ */ new Map();
 var browserDownloads = /* @__PURE__ */ new WeakMap();
 var nextDownload = 0;
 var __dirname = dirname(fileURLToPath(import.meta.url));
+var liveSession = process.platform === "linux" && process.env.STIYA_LIVE_SESSION === "1";
 function getEthernetStatus() {
 	const interfaces = os.networkInterfaces();
 	for (const [name, netInterface] of Object.entries(interfaces)) {
@@ -1198,8 +1476,17 @@ function setupDownloads(browserSession, notifyDesktop) {
 }
 function setupBrowserGuests(contents) {
 	browserHosts.add(contents);
+	routeWindowOpens(contents, (url) => contents.send("stiya-browser:open-url", url));
+	contents.on("will-navigate", (event, address) => {
+		const url = webLink(typeof address === "string" ? address : event.url);
+		if (!url) return;
+		const current = new URL(contents.getURL());
+		if (current.protocol !== "file:" && current.origin === new URL(url).origin) return;
+		event.preventDefault();
+		contents.send("stiya-browser:open-url", url);
+	});
 	contents.on("will-attach-webview", (event, preferences, params) => {
-		if (params.partition !== browserPartition && !/^stiya-private-[a-z0-9]+$/i.test(params.partition)) return;
+		if (params.partition !== browserPartition && !/^stiya-private-[a-z0-9]{10,}$/i.test(params.partition)) return;
 		if (!browserPageAllowed(params.src)) {
 			event.preventDefault();
 			return;
@@ -1217,11 +1504,12 @@ function setupBrowserGuests(contents) {
 		});
 	});
 	contents.on("did-attach-webview", (_event, guest) => {
-		if (!browserDownloads.has(guest.session)) return;
-		guest.setWindowOpenHandler(({ url }) => {
-			if (url !== "about:blank" && browserPageAllowed(url)) contents.send("stiya-browser:guest-action", guest.id, { url });
-			return { action: "deny" };
+		const browserGuest = browserDownloads.has(guest.session);
+		routeWindowOpens(guest, (url) => {
+			if (browserGuest) contents.send("stiya-browser:guest-action", guest.id, { url });
+			else contents.send("stiya-browser:open-url", url);
 		});
+		if (!browserGuest) return;
 		const limitNavigation = (event) => {
 			if (event.isMainFrame && !browserPageAllowed(event.url)) event.preventDefault();
 		};
@@ -1237,37 +1525,63 @@ function setupBrowserGuests(contents) {
 }
 function createWindow() {
 	const preloadJs = join$1(__dirname, "preload.js");
+	const preloadPath = fs.existsSync(preloadJs) ? preloadJs : join$1(__dirname, "preload.mjs");
 	const win = new BrowserWindow({
 		width: 1200,
 		height: 800,
 		webPreferences: {
-			devTools: true,
+			devTools: !liveSession,
 			webviewTag: true,
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
 			nodeIntegrationInWorker: false,
 			backgroundThrottling: true,
-			preload: fs.existsSync(preloadJs) ? preloadJs : join$1(__dirname, "preload.mjs")
+			preload: preloadPath
 		}
 	});
 	setupBrowserGuests(win.webContents);
 	win.maximize();
 	const devServerUrl = process.env.VITE_DEV_SERVER_URL;
-	(!app.isPackaged && devServerUrl ? win.loadURL(devServerUrl) : win.loadFile(join$1(__dirname, "../dist/index.html"))).catch((error) => console.error("Failed to load StiyaOS:", error));
-	if (!app.isPackaged) win.removeMenu();
+	(!app.isPackaged && devServerUrl ? win.loadURL(devServerUrl) : win.loadFile(join$1(__dirname, "../dist/index.html"), liveSession ? { hash: "/desktop" } : void 0)).catch((error) => console.error("Failed to load StiyaOS:", error));
+	if (liveSession || !app.isPackaged) win.removeMenu();
 	if (!app.isPackaged && devServerUrl) win.webContents.openDevTools({ mode: "detach" });
 }
 function requireDesktopFrame(event) {
 	if (!browserHosts.has(event.sender) || event.senderFrame !== event.sender.mainFrame) throw new Error("This feature is only available in the Stiya desktop.");
 	const frameUrl = new URL(event.senderFrame.url);
 	const devUrl = process.env.VITE_DEV_SERVER_URL;
-	const expectedDesktopFile = new URL("data:text/html;base64,PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KICA8aGVhZD4KICAgIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPgogICAgPGxpbmsgcmVsPSJpY29uIiB0eXBlPSJpbWFnZS9zdmcreG1sIiBocmVmPSIuL2Zhdmljb24uc3ZnIiAvPgogICAgPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwgaW5pdGlhbC1zY2FsZT0xLjAiIC8+CiAgICA8dGl0bGU+U3RpeWFPUyAtIERldmVsb3BlZCBieSBIYXJzaCBLdW1hciBTaW5naCAoUnlvSGFyc2gpPC90aXRsZT4KICAgIDxzY3JpcHQgdHlwZT0ibW9kdWxlIiBjcm9zc29yaWdpbiBzcmM9Ii4vYXNzZXRzL2luZGV4LURqa1FTb3ZCLmpzIj48L3NjcmlwdD4KICAgIDxsaW5rIHJlbD0ic3R5bGVzaGVldCIgY3Jvc3NvcmlnaW4gaHJlZj0iLi9hc3NldHMvaW5kZXgtQ2dGeHVyblguY3NzIj4KICA8L2hlYWQ+CiAgPGJvZHk+CiAgICA8ZGl2IGlkPSJyb290Ij48L2Rpdj4KICA8L2JvZHk+CjwvaHRtbD4K", "" + import.meta.url);
+	const expectedDesktopFile = new URL("data:text/html;base64,PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9ImVuIj4KICA8aGVhZD4KICAgIDxtZXRhIGNoYXJzZXQ9IlVURi04IiAvPgogICAgPGxpbmsgcmVsPSJpY29uIiB0eXBlPSJpbWFnZS9zdmcreG1sIiBocmVmPSIuL2Zhdmljb24uc3ZnIiAvPgogICAgPG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwgaW5pdGlhbC1zY2FsZT0xLjAiIC8+CiAgICA8dGl0bGU+U3RpeWFPUyAtIERldmVsb3BlZCBieSBIYXJzaCBLdW1hciBTaW5naCAoUnlvSGFyc2gpPC90aXRsZT4KICAgIDxzY3JpcHQgdHlwZT0ibW9kdWxlIiBjcm9zc29yaWdpbiBzcmM9Ii4vYXNzZXRzL2luZGV4LURsbUVManppLmpzIj48L3NjcmlwdD4KICAgIDxsaW5rIHJlbD0ic3R5bGVzaGVldCIgY3Jvc3NvcmlnaW4gaHJlZj0iLi9hc3NldHMvaW5kZXgtQ29aN3ZUTGYuY3NzIj4KICA8L2hlYWQ+CiAgPGJvZHk+CiAgICA8ZGl2IGlkPSJyb290Ij48L2Rpdj4KICA8L2JvZHk+CjwvaHRtbD4K", "" + import.meta.url);
 	if (!(frameUrl.protocol === "file:" ? fileURLToPath(frameUrl) === fileURLToPath(expectedDesktopFile) : devUrl && frameUrl.origin === new URL(devUrl).origin)) throw new Error("Invalid desktop request.");
 }
 function browserSessionFor(event) {
 	requireDesktopFrame(event);
 	return session.fromPartition(browserPartition);
+}
+if (process.platform === "linux") {
+	const localFiles = createLocalFileService({
+		home: app.getPath("home"),
+		pickFile: async (event) => {
+			const owner = BrowserWindow.fromWebContents(event.sender);
+			const options = { properties: ["openFile"] };
+			const result = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+			return result.canceled ? null : result.filePaths[0];
+		},
+		pickDestination: async (event, name) => {
+			const owner = BrowserWindow.fromWebContents(event.sender);
+			const options = {
+				title: "Save a copy",
+				defaultPath: join$1(app.getPath("downloads"), name)
+			};
+			const result = owner ? await dialog.showSaveDialog(owner, options) : await dialog.showSaveDialog(options);
+			return result.canceled ? null : result.filePath;
+		},
+		trashItem: (path) => shell.trashItem(path)
+	});
+	ipcMain.handle("stiya-files:operate", (event, command, args) => {
+		requireDesktopFrame(event);
+		return localFiles(command, args, event);
+	});
 }
 ipcMain.handle("stiya-browser:downloads", (event, partition) => {
 	browserSessionFor(event);
@@ -1364,30 +1678,13 @@ ipcMain.handle("network:status", async (event) => {
 		...status
 	};
 });
-ipcMain.handle("fetch-rss", async (_event, feedUrl) => {
-	return new Promise((resolve, reject) => {
-		const request = net.request(feedUrl);
-		let body = "";
-		request.on("response", (response) => {
-			if (response.statusCode < 200 || response.statusCode >= 300) {
-				reject(/* @__PURE__ */ new Error(`RSS fetch failed: HTTP ${response.statusCode} for ${feedUrl}`));
-				return;
-			}
-			response.on("data", (chunk) => {
-				body += chunk.toString();
-			});
-			response.on("end", () => {
-				resolve(body);
-			});
-		});
-		request.on("error", (err) => {
-			reject(/* @__PURE__ */ new Error(`RSS fetch network error for ${feedUrl}: ${err.message}`));
-		});
-		request.end();
-	});
+ipcMain.handle("fetch-rss", (event, feedUrl) => {
+	requireDesktopFrame(event);
+	return fetchRssFeed((url) => net.request(url), feedUrl);
 });
 app.whenReady().then(() => {
 	createWindow();
+	if (liveSession) return;
 	globalShortcut.register("F11", () => {
 		const win = BrowserWindow.getFocusedWindow();
 		if (win) win.setFullScreen(!win.isFullScreen());

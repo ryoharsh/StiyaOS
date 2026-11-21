@@ -64,7 +64,7 @@ function RemotePlayer({ game }: { game: Game }) {
   </a>;
 
   return <div className="stiya-games__remote">
-    {embedded && <webview key={retry} ref={player} className="stiya-games__webview"
+    {embedded && <webview key={retry} ref={player} className="stiya-games__webview" allowpopups={true}
       partition="stiya-private-gamehub" webpreferences="contextIsolation=yes,nodeIntegration=no,sandbox=yes" />}
     {!embedded || status !== 'ready' ? <div className="stiya-games__remote-overlay">
       <div className="stiya-media__empty">

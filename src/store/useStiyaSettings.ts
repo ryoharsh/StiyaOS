@@ -14,6 +14,12 @@ export interface StiyaPreferences {
   wallpaper: 'mountains' | 'studio' | 'landscape' | 'solid' | 'custom';
   wallpaperFit: 'cover' | 'contain' | 'fill';
   wallpaperColor: string;
+  lockWallpaper: StiyaPreferences['wallpaper'];
+  lockWallpaperFit: StiyaPreferences['wallpaperFit'];
+  lockWallpaperColor: string;
+  lockClock: boolean;
+  lockDate: boolean;
+  loginGreeting: boolean;
   brightness: number;
   desktopIcons: boolean;
   desktopIconSize: 'small' | 'standard' | 'large';
@@ -40,6 +46,8 @@ export interface StiyaPreferences {
 
 export const defaultPreferences: StiyaPreferences = {
   theme: 'light', accent: '#e96948', wallpaper: 'mountains', wallpaperFit: 'cover', wallpaperColor: '#171c25',
+  lockWallpaper: 'mountains', lockWallpaperFit: 'cover', lockWallpaperColor: '#171c25',
+  lockClock: true, lockDate: true, loginGreeting: true,
   brightness: 100, desktopIcons: true, desktopIconSize: 'standard', desktopClock: true, desktopDate: true, desktopLabel: true,
   taskbarAlignment: 'center', taskbarTranslucent: true, taskbarPreviews: true, taskbarAssistant: true,
   taskbarDate: true, taskbarBattery: true, pinnedApps: null, startPinnedApps: null,
@@ -52,6 +60,8 @@ const choices = {
   accent: accents.map(accent => accent.value),
   wallpaper: ['mountains', 'studio', 'landscape', 'solid', 'custom'],
   wallpaperFit: ['cover', 'contain', 'fill'],
+  lockWallpaper: ['mountains', 'studio', 'landscape', 'solid', 'custom'],
+  lockWallpaperFit: ['cover', 'contain', 'fill'],
   desktopIconSize: ['small', 'standard', 'large'],
   taskbarAlignment: ['center', 'left'],
 } satisfies Partial<Record<keyof StiyaPreferences, readonly string[]>>;
@@ -59,7 +69,7 @@ const choices = {
 function validValue<K extends keyof StiyaPreferences>(name: K, value: unknown): value is StiyaPreferences[K] {
   if (name === 'pinnedApps' || name === 'startPinnedApps') return value === null || Array.isArray(value) && value.every(id => typeof id === 'string');
   if (name === 'brightness') return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
-  if (name === 'wallpaperColor') return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
+  if ((name === 'wallpaperColor' || name === 'lockWallpaperColor')) return typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
   if (Object.hasOwn(choices, name)) return typeof value === 'string' && (choices[name as keyof typeof choices] as readonly string[]).includes(value);
   return typeof value === 'boolean' && typeof defaultPreferences[name] === 'boolean';
 }
@@ -101,7 +111,7 @@ export const useStiyaSettings = create<{
   saved: boolean;
   wallpaperRevision: number;
   update: <K extends keyof StiyaPreferences>(name: K, value: StiyaPreferences[K]) => void;
-  activateCustomWallpaper: () => void;
+  activateCustomWallpaper: (target?: 'desktop' | 'lock') => void;
   reset: () => void;
 }>(set => ({
   preferences: readPreferences(),
@@ -115,8 +125,8 @@ export const useStiyaSettings = create<{
       return { preferences, saved: persist(preferences) };
     });
   },
-  activateCustomWallpaper: () => set(state => {
-    const preferences = { ...state.preferences, wallpaper: 'custom' as const };
+  activateCustomWallpaper: (target = 'desktop') => set(state => {
+    const preferences = { ...state.preferences, [target === 'lock' ? 'lockWallpaper' : 'wallpaper']: 'custom' as const };
     return { preferences, saved: persist(preferences), wallpaperRevision: state.wallpaperRevision + 1 };
   }),
   reset: () => {

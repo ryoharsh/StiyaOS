@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import DEFAULT_PROFILE from "../assets/dev_icon.jpg";
+import { ProfileAvatar } from './ProfileAvatar';
+import { useSetupStore } from '../store/useSetupStore';
 import { AnimatedEmojis } from "../types";
 import { useChatStore, type ChatMessage } from "../store/useChatStore";
-import { allApps } from "../apps/appRegistry.tsx";
+import { useAppManager } from "../context/useAppManager";
 import { openCommands } from "../utils/constant.tsx";
 import { streamMessageToGemini, GeminiApiError, type GeminiHistoryItem } from "../api/geminiApi.ts";
 import {
@@ -30,6 +31,8 @@ interface StiyaBotProps {
 }
 
 export default function StiyaBot({ onClose, visible, onOpenApp }: StiyaBotProps) {
+    const { allApps } = useAppManager();
+    const profileName = useSetupStore(state => state.wizardData.auth?.name || state.wizardData.auth?.username || state.wizardData.pcName || 'User');
     const scrollableContainerRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const voiceControllerRef = useRef<VoiceInputController | null>(null);
@@ -111,7 +114,7 @@ export default function StiyaBot({ onClose, visible, onOpenApp }: StiyaBotProps)
     // helper: try to resolve an app id from a name or id fragment
     function findAppIdFromInput(inputStr: string): string | null {
         const q = norm(inputStr);
-        const appsArray = Object.values(allApps) as any[];
+        const appsArray = Object.values(allApps);
 
         // 1. Direct ID match or Exact ID Match
         for (const item of appsArray) {
@@ -319,8 +322,8 @@ export default function StiyaBot({ onClose, visible, onOpenApp }: StiyaBotProps)
             {/* Header Area */}
             <div className="flex items-center justify-between border-b border-gray-200 pb-3 shrink-0">
                 <div className="flex items-center gap-3">
-                    <img src={DEFAULT_PROFILE} width={40} height={40} alt="Stiya OS" className="rounded-full object-cover" />
-                    <p className="text-md font-semibold text-gray-900">{localStorage.getItem("username") ?? "Harsh Singh"}</p>
+                    <ProfileAvatar width={40} height={40} alt="Profile photo" className="rounded-full object-cover" />
+                    <p className="text-md font-semibold text-gray-900">{profileName}</p>
                 </div>
                 <div className="flex items-center gap-2">
                     {ttsSupported && (
@@ -373,9 +376,9 @@ export default function StiyaBot({ onClose, visible, onOpenApp }: StiyaBotProps)
                                     {msg.sender === "user" ? (
                                         <div className="flex items-center justify-between gap-3">
                                             <div className="flex items-center gap-3">
-                                                <img src={DEFAULT_PROFILE} alt="Profile Image User" className="w-8 h-8 object-cover rounded-full" />
+                                                <ProfileAvatar alt="Profile Image User" className="w-8 h-8 object-cover rounded-full" />
                                                 <div>
-                                                    <p className="font-semibold text-sm text-gray-950">Harsh</p>
+                                                    <p className="font-semibold text-sm text-gray-950">{profileName}</p>
                                                     <p className="text-gray-500 text-xs">just now</p>
                                                 </div>
                                             </div>

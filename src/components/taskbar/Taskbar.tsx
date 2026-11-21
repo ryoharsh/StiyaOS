@@ -1,3 +1,4 @@
+import { AppIcon } from '../AppIcon';
 import { BellIcon, BrainIcon, XIcon } from '@phosphor-icons/react';
 import { useDesktopNotifications } from '../../store/useDesktopNotifications';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
@@ -48,7 +49,7 @@ function PreviewPopup({ preview, showThumbnails, instances, onClose, onFocus, on
         const title = instance.name + (instances.length > 1 ? ' · Window ' + (index + 1) : '');
         return <div key={instance.instanceId} className="stiya-taskbar-card">
           <div className="stiya-taskbar-card-heading">
-            <img src={instance.icon} alt="" />
+            <AppIcon src={instance.icon} alt="" />
             <span title={title}>{instance.name}{instances.length > 1 && <small>{index + 1}</small>}</span>
             <button type="button" aria-label={'Close ' + title} onClick={() => onClose(instance.instanceId)}>
               <XIcon size={14} aria-hidden />
@@ -93,7 +94,7 @@ const TaskbarIcon = memo(function TaskbarIcon({
       aria-controls={previewOpen ? "stiya-taskbar-previews" : undefined}
       title={app.name}
     >
-      <img src={app.icon} alt="" className="size-9" draggable={false} />
+      <AppIcon src={app.icon} alt="" className="size-9" draggable={false} />
       {isRunning && (
         <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 flex gap-0.5">
           {Array.from({ length: Math.min(instanceCount, 3) }).map((_, i) => (

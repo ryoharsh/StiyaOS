@@ -18,6 +18,7 @@ import BrowserLibrary from './components/BrowserLibrary';
 import { savedAddress, useBrowserLibrary, type BrowserCommand, type LibraryView } from './browserLibrary';
 import { BROWSER_PARTITION, browserReducer, createTab, displayHost, HOME_URL, initialBrowserState, resolveAddress, websiteUrl } from './browserState';
 import './browser.css';
+import { useBrowserLinks } from '../../store/useBrowserLinks';
 
 const shortcuts = [
   { label: 'Wikipedia', url: 'https://www.wikipedia.org/', icon: wikipediaIcon },
@@ -61,6 +62,7 @@ export default function ChromeBrowser({ privatePartition }: { privatePartition?:
   const root = useRef<HTMLElement>(null);
   const privateCleanup = useRef<number | undefined>(undefined);
   const windowChrome = useContext(WindowChromeContext);
+  const pendingLinks = useBrowserLinks(state => state.pending);
   const { allApps, openApp, windowManager, openAssistant } = useAppManager();
   const profile = useSetupStore(state => state.wizardData.auth);
   const prefix = useId();
@@ -151,6 +153,18 @@ export default function ChromeBrowser({ privatePartition }: { privatePartition?:
       guest.view.setAttribute('src', url);
     }
   }
+
+  const receiveLinks = useEffectEvent(() => {
+    if (!windowChrome) return;
+    const links = useBrowserLinks.getState().take(windowChrome.instanceId);
+    links.forEach((link, index) => {
+      if (index === 0 && isHome && state.tabs.length === 1) navigate(link.url);
+      else openTab(link.url);
+    });
+  });
+  useEffect(() => {
+    if (windowChrome && pendingLinks.some(link => link.windowId === windowChrome.instanceId)) receiveLinks();
+  }, [pendingLinks, windowChrome]);
 
   function submit(event: FormEvent, input: string) {
     event.preventDefault();
@@ -289,12 +303,17 @@ export default function ChromeBrowser({ privatePartition }: { privatePartition?:
   }
 
   const onGuestAction = useEffectEvent((guestId: number, action: { command: BrowserCommand } | { url: string }) => {
-    const guest = guests.current.get(active.id);
-    if (!guest?.ready || guest.view.getWebContentsId() !== guestId) return;
-    if ('command' in action) runCommand(action.command);
+    const guest = [...guests.current.values()].find(guest => guest.ready && guest.view.getWebContentsId() === guestId);
+    if (!guest) return;
+    if ('command' in action) {
+      if (guest === guests.current.get(active.id)) runCommand(action.command);
+    }
     else {
       const url = websiteUrl(action.url);
-      if (url) openTab(url.href);
+      if (url) {
+        openTab(url.href);
+        if (windowChrome) windowManager.unminimizeWindow(windowChrome.instanceId);
+      }
     }
   });
 

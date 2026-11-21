@@ -1,5 +1,7 @@
+import { webApps } from '../webView/webAppCatalog';
+
 export const categories = ['Productivity', 'Media', 'Utilities', 'Developer', 'Communication', 'Social', 'Games'] as const;
-type Category = typeof categories[number];
+export type Category = typeof categories[number];
 
 interface Listing {
   category: Category;
@@ -8,6 +10,9 @@ interface Listing {
 }
 
 export const listings: Record<string, Listing> = {
+  ...Object.fromEntries(webApps.map(app => [app.id, {
+    category: app.category, description: app.description, kind: 'Web app' as const,
+  }])),
   explorer: { category: 'Utilities', description: 'Organize files and folders.' },
   developer: { category: 'Developer', description: 'Meet the developer behind StiyaOS.' },
   chrome: { category: 'Utilities', description: 'Browse with tabs, bookmarks, and history.' },

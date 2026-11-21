@@ -9,6 +9,10 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test:apps": "node scripts/test-app-installation.cjs",
+    "test:profile": "node scripts/test-profile-avatar.cjs",
+    "test:rss": "node scripts/test-rss.cjs",
+    "test:links": "node scripts/test-browser-links.cjs",
     "preview": "vite preview",
     "build:electron": "tsc -p tsconfig.electron.json"
   },
