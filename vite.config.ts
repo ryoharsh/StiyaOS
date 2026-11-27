@@ -16,6 +16,8 @@ const rssProxy = {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Electron loads the production build from file://, not a web server root.
+  base: './',
   plugins: [
     react(),
     tailwindcss(),

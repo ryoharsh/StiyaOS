@@ -12,6 +12,8 @@ libnss3
 libx11-xcb1
 libxss1
 libxtst6
+live-boot
+live-config
 live-config-systemd
 network-manager
 pipewire-pulse

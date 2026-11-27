@@ -12,7 +12,7 @@ The next Android milestone is a persistent Linux installation with a multi-windo
 
 ## Build on GitHub
 
-Once these files are on the default branch, open **Actions → Build StiyaOS live ISO → Run workflow**. Download the **stiyaos-live-amd64** artifact after the build finishes. The workflow builds inside a privileged Debian-based container on a GitHub-hosted Linux runner because live-build needs to mount its temporary filesystem.
+Once these files are on the default branch, open **Actions → Build StiyaOS live ISO → Run workflow**. Download the **stiyaos-live-amd64** artifact after the build finishes. The workflow builds inside a privileged Debian-based container on a GitHub-hosted Linux runner because live-build needs to mount its temporary filesystem. It checks for BIOS and UEFI boot entries, the live kernel, initrd and filesystem, and validates the checksum before upload. These checks do not replace a VM boot test.
 
 ## Build on Debian 13
 

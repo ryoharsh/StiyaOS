@@ -27,6 +27,7 @@ if (( EUID != 0 )); then
 fi
 
 mkdir -p -- "$output_dir"
+rm -f -- "$output_dir/stiyaos-live-amd64.iso" "$output_dir/stiyaos-live-amd64.iso.sha256"
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/stiya-live.XXXXXXXX")
 trap 'if (( $? != 0 )); then printf "Build failed. Work directory: %s\n" "$work_dir" >&2; fi' EXIT
 app_dir="$work_dir/app-build"
@@ -70,6 +71,10 @@ cp -R -- "$repo_dir"/{package.json,package-lock.json,tsconfig*.json,vite.config.
   test -x "$runtime_dir/electron"
   test -f "$runtime_dir/chrome-sandbox"
   test -f "$packaged_app/dist/index.html"
+  if grep -Eq '(src|href)="/assets/' "$packaged_app/dist/index.html"; then
+    printf 'The renderer contains root-relative asset URLs and cannot load from file://.\n' >&2
+    exit 1
+  fi
   test -f "$packaged_app/dist-electron/main.js"
   if [[ ! -f "$packaged_app/dist-electron/preload.mjs" && ! -f "$packaged_app/dist-electron/preload.js" ]]; then
     printf 'The Electron preload was not generated.\n' >&2
@@ -82,10 +87,15 @@ cp -R -- "$repo_dir"/{package.json,package-lock.json,tsconfig*.json,vite.config.
   boot_entries=$(xorriso -indev "$built_iso" -report_el_torito plain)
   grep -Eq 'El Torito boot img.*BIOS' <<< "$boot_entries"
   grep -Eq 'El Torito boot img.*UEFI' <<< "$boot_entries"
+  iso_files=$(xorriso -indev "$built_iso" -find /live -type f -print)
+  grep -Eq "/live/vmlinuz[^/']*'?$" <<< "$iso_files"
+  grep -Eq "/live/initrd[^/']*'?$" <<< "$iso_files"
+  grep -Eq "/live/filesystem\.squashfs'?$" <<< "$iso_files"
 
   install -m 0644 -- "$built_iso" "$output_dir/stiyaos-live-amd64.iso"
   cd -- "$output_dir"
   sha256sum stiyaos-live-amd64.iso > stiyaos-live-amd64.iso.sha256
+  sha256sum -c stiyaos-live-amd64.iso.sha256
 )
 
 printf 'Built %s/stiyaos-live-amd64.iso\n' "$output_dir"

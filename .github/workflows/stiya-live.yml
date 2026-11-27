@@ -31,6 +31,13 @@ jobs:
               sh -n /workspace/linux/live/config/hooks/live/0900-stiya-session.hook.chroot
               bash /workspace/linux/live/build.sh /output
             '
+      - name: Verify output files and checksum
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/stiya-live"
+          test -s stiyaos-live-amd64.iso
+          test -s stiyaos-live-amd64.iso.sha256
+          sha256sum --check --strict stiyaos-live-amd64.iso.sha256
       - name: Upload ISO and SHA-256
         uses: actions/upload-artifact@v4
         with:
