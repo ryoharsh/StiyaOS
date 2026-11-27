@@ -95,7 +95,7 @@ cp -R -- "$repo_dir"/{package.json,package-lock.json,tsconfig*.json,vite.config.
   boot_entries=$(xorriso -indev "$built_iso" -report_el_torito plain)
   grep -Eq 'El Torito boot img.*BIOS' <<< "$boot_entries"
   grep -Eq 'El Torito boot img.*UEFI' <<< "$boot_entries"
-  iso_files=$(xorriso -indev "$built_iso" -find /live -type f -print)
+  iso_files=$(xorriso -indev "$built_iso" -find /live -type f)
   grep -Eq "/live/vmlinuz[^/']*'?$" <<< "$iso_files"
   grep -Eq "/live/initrd[^/']*'?$" <<< "$iso_files"
   grep -Eq "/live/filesystem\.squashfs'?$" <<< "$iso_files"
