@@ -38,6 +38,14 @@ cp -R -- "$repo_dir"/{package.json,package-lock.json,tsconfig*.json,vite.config.
 (
   cd -- "$app_dir"
   env -u ELECTRON_SKIP_BINARY_DOWNLOAD npm ci --no-audit --no-fund
+  # Electron 42 does not download its runtime as an npm install script.
+  # Install the Linux runtime explicitly, independent of npm lifecycle settings.
+  env -u ELECTRON_OVERRIDE_DIST_PATH ELECTRON_INSTALL_PLATFORM=linux ELECTRON_INSTALL_ARCH=x64 \
+    node node_modules/electron/install.js
+  if [[ ! -x node_modules/electron/dist/electron || ! -f node_modules/electron/dist/chrome-sandbox ]]; then
+    printf 'Electron Linux runtime installation is incomplete.\n' >&2
+    exit 1
+  fi
   npm run build
 )
 
