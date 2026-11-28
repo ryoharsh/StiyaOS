@@ -7,11 +7,13 @@ import type { AppDefinition, BatteryStatus, PanelKey } from '../../types';
 import type { WindowManager } from '../../hooks/useWindowManager';
 import StiyaBot from '../StiyaBot';
 import { WifiPanel } from '../WifiPanel';
+import { BluetoothPanel } from '../BluetoothPanel';
 import { useAppManager } from '../../context/useAppManager';
 import { StartMenuContent } from './StartMenuContent';
 import { useDesktopNotifications } from '../../store/useDesktopNotifications';
 import { useClockStore } from '../../apps/clock/clockStore';
-import { AirplaneIcon, AirplaneTakeoffIcon, BluetoothIcon, BluetoothSlashIcon, CaretRightIcon, GearIcon, PowerIcon, SpeakerHighIcon, SunIcon, WifiHighIcon, WifiSlashIcon } from '@phosphor-icons/react';
+import { FlightSwitch, type PowerAction } from '../LinuxControls';
+import { BluetoothIcon, CaretRightIcon, GearIcon, PowerIcon, SpeakerHighIcon, SunIcon, WifiHighIcon, WifiSlashIcon } from '@phosphor-icons/react';
 import { useSetupStore } from '../../store/useSetupStore';
 import { ProfileAvatar } from '../ProfileAvatar';
 import { HorizontalSlider } from '../HorizontalSlider';
@@ -34,14 +36,53 @@ function Panel({ children, className = '', visible, panel }: { children: React.R
 interface RightMenuProps {
   battery: BatteryStatus | null;
   onWifiClick: () => void;
+  onBluetoothClick: () => void;
   visible: boolean;
 }
 
-export const RightMenu = memo(function RightMenu({ battery, onWifiClick, visible }: RightMenuProps) {
+function PowerMenu() {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<PowerAction>();
+  const [error, setError] = useState('');
+  const bridge = window.linuxSettings;
+
+  async function requestPower(action: PowerAction) {
+    if (!bridge || pending) return;
+    setPending(action);
+    setError('');
+    try {
+      await bridge.run(action);
+    } catch {
+      setError(action === 'shutdown' ? 'Linux could not shut down.' : 'Linux could not restart.');
+      setPending(undefined);
+    }
+  }
+
+  return <div className="relative h-full shrink-0">
+    <button type="button" aria-label="Power options" aria-expanded={open}
+      onClick={() => setOpen(!open)}
+      className="flex h-full items-center rounded-e-3xl rounded-s-xl bg-white px-5 py-4 text-gray-900 shadow-lg shadow-gray-200 transition hover:bg-gray-50">
+      <PowerIcon aria-hidden />
+    </button>
+    {open && <div className="absolute top-full right-0 z-10 mt-2 w-44 space-y-1 rounded-2xl border border-gray-200 bg-white p-2 text-gray-900 shadow-xl">
+      {bridge ? <>
+        <button type="button" disabled={!!pending} onClick={() => void requestPower('shutdown')}
+          className="block w-full rounded-xl px-3 py-2 text-left hover:bg-gray-100 disabled:opacity-50">
+          {pending === 'shutdown' ? 'Shutting down…' : 'Shut down'}
+        </button>
+        <button type="button" disabled={!!pending} onClick={() => void requestPower('restart')}
+          className="block w-full rounded-xl px-3 py-2 text-left hover:bg-gray-100 disabled:opacity-50">
+          {pending === 'restart' ? 'Restarting…' : 'Restart'}
+        </button>
+      </> : <p className="px-3 py-2 text-xs text-gray-600">Power options are available in the StiyaOS Linux session.</p>}
+      {error && <p role="alert" className="px-3 py-1 text-xs text-red-700">{error}</p>}
+    </div>}
+  </div>;
+}
+
+export const RightMenu = memo(function RightMenu({ battery, onWifiClick, onBluetoothClick, visible }: RightMenuProps) {
   const [volume, setVolume] = useState(80);
   const [wifiOn, setWifiOn] = useState(false);
-  const [bluetoothOn] = useState(false);
-  const [airplaneOn] = useState(false);
   const brightness = useStiyaSettings(state => state.preferences.brightness);
   const setBrightness = (value: number) => useStiyaSettings.getState().update("brightness", Math.round(value));
 
@@ -112,9 +153,7 @@ export const RightMenu = memo(function RightMenu({ battery, onWifiClick, visible
           </div>
           <button className="text-xs px-3 text-gray-900 py-2 bg-gray-200 rounded-xl hover:scale-110 transition ease-in-out duration-200">Log out</button>
         </div>
-        <div className={`flex items-center font-medium justify-between px-5 py-4 bg-white h-full shadow-lg shadow-gray-200 rounded-e-3xl rounded-s-xl hover:scale-96 transition ease-in-out duration-200`}>
-          <PowerIcon />
-        </div>
+        {visible && <PowerMenu />}
       </div>
 
       <div className="p-3 bg-white rounded-3xl mt-2 shadow-gray-200 shadow-lg">
@@ -131,25 +170,16 @@ export const RightMenu = memo(function RightMenu({ battery, onWifiClick, visible
             </div>
             <CaretRightIcon />
           </div>
-          <div className={`flex items-center font-medium justify-between px-5 w-full py-6 rounded-full hover:scale-96 ${bluetoothOn ? 'bg-gray-200 text-gray-900 border-none' : 'bg-none border-[1.5px] border-gray-300 text-gray-900'} transition duration-200 ease-in-out`}>
-            <div className="flex items-center gap-4">
-              {bluetoothOn ? <BluetoothIcon /> : <BluetoothSlashIcon />}
-              <p>BT</p>
-            </div>
-            <CaretRightIcon />
-          </div>
+          <button type="button" onClick={onBluetoothClick} className="flex min-w-0 w-full items-center justify-between gap-2 rounded-full border border-gray-300 px-3 py-6 font-medium text-gray-900 transition hover:bg-gray-100 sm:px-5">
+            <BluetoothIcon aria-hidden /><span className="truncate">Bluetooth</span><CaretRightIcon aria-hidden />
+          </button>
         </div>
         <div className="flex items-center gap-3 text-sm mt-3">
-          <div className={`flex items-center font-medium justify-between px-5 w-full py-6 rounded-full hover:scale-96 ${airplaneOn ? 'bg-gray-200 text-gray-900 border-none' : 'bg-none border-1 border-gray-200 text-gray-900'} transition duration-200 ease-in-out`}>
-            <div className="flex items-center gap-4">
-              {airplaneOn ? <AirplaneTakeoffIcon /> : <AirplaneIcon />}
-              <p>Flight</p>
-            </div>
-            <CaretRightIcon />
-          </div>
-          <div className="flex items-center font-medium justify-center px-5 w-full py-6 rounded-full hover:scale-96 bg-gray-800 border-[1.5px] border-gray-300 text-white transition duration-200 ease-in-out">
-            Hire Devloper
-          </div>
+          <FlightSwitch quick visible={visible} />
+          <button type="button" onClick={() => appManager.openApp('developer')}
+            className="flex items-center font-medium justify-center px-5 w-full py-6 rounded-full hover:scale-96 bg-gray-800 border-[1.5px] border-gray-300 text-white transition duration-200 ease-in-out">
+            Hire Developer
+          </button>
         </div>
       </div>
 
@@ -283,13 +313,14 @@ export function OverlayLayer({ panels, allApps, battery, onOpenApp, onArrangeIco
       <Panel panel="startMenu" visible={panels.isOpen('startMenu')} className="left-1/2 -translate-x-1/2 bottom-20 h-[80vh] max-h-175 w-[min(42rem,96vw)] bg-white/75 flex flex-col overflow-hidden">
         {panels.isOpen('startMenu') && <StartMenuContent allApps={allApps} onAppClick={onOpenApp} onClose={panels.closeAll} />}
       </Panel>
-      <RightMenu battery={battery} onWifiClick={() => panels.openPanel('wifi')} visible={panels.isOpen('rightMenu')} />
+      <RightMenu battery={battery} onWifiClick={() => panels.openPanel('wifi')} onBluetoothClick={() => panels.openPanel('bluetooth')} visible={panels.isOpen('rightMenu')} />
       <NotificationPanel visible={panels.isOpen('notifications')} />
       <DateTimePanel visible={panels.isOpen('dateTime')} />
       {panels.isOpen('contextMenu') && <DesktopContextMenu position={panels.contextMenuPos} onClose={panels.closeAll}
         onSearch={() => panels.openPanel('startMenu')} onArrangeIcons={onArrangeIcons} />}
       <StiyaBot visible={panels.isOpen('bot')} onClose={() => panels.closeAll()} onOpenApp={onOpenApp} />
       <WifiPanel visible={panels.isOpen('wifi')} onBackPressed={() => panels.openPanel('rightMenu')} />
+      <BluetoothPanel visible={panels.isOpen('bluetooth')} onBackPressed={() => panels.openPanel('rightMenu')} />
     </>
   );
 }

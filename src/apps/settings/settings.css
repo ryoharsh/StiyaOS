@@ -36,6 +36,18 @@
 .stiya-settings__pins span { overflow-wrap: anywhere; min-width: 0; }
 .stiya-settings__error { margin: 8px; padding: 7px 9px; border: 1px solid #ae7474; border-radius: 7px; font-size: 13px; }
 .stiya-settings__profile > .stiya-settings__avatar { flex: none; min-width: 0; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 1px solid var(--media-line); }
+.stiya-settings__profile-info { flex: 1 1 140px; overflow-wrap: anywhere; }
+.stiya-settings__profile-info strong { font-size: 16px; }
+.stiya-settings__lock-methods { border-top: 1px solid var(--media-line); font-size: 13px; }
+.stiya-settings__lock-methods summary { padding: 12px; cursor: pointer; }
+.stiya-settings__lock-methods summary span { display: inline-grid; vertical-align: middle; gap: 3px; }
+.stiya-settings__lock-methods summary small { color: var(--media-muted); }
+.stiya-settings__lock-methods > form { border-top: 1px solid var(--media-line); }
+.stiya-settings__lock-form { display: grid; gap: 12px; padding: 12px; min-width: 0; max-width: 430px; }
+.stiya-settings__lock-form > label { max-width: 260px; }
+.stiya-settings__lock-card { min-width: 0; display: grid; gap: 10px; padding: 12px; border: 1px solid var(--media-line); border-radius: 10px; background: var(--media-soft); }
+.stiya-settings__lock-card h4 { margin: 0; font-weight: 650; }
+.stiya-settings__pattern { width: min(100%, 164px); aspect-ratio: 1; margin-block: 6px; color: var(--settings-accent); background: var(--media-surface); border-radius: 10px; box-shadow: inset 0 0 0 1px var(--media-line); }
 @container stiya-media (max-width: 560px) {
   .stiya-settings__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .stiya-settings__nav { flex-direction: row; padding: 6px 8px; border-right: 0; border-bottom: 1px solid var(--media-line); }

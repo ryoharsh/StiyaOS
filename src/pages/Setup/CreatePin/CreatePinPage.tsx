@@ -74,6 +74,7 @@ export default function CreatePinPage() {
 
         setWizardData({
             pin: firstPin,
+            lockMethods: {},
         });
 
         setTimeout(async () => {

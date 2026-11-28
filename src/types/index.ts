@@ -26,6 +26,7 @@ export interface AuthData {
 }
 
 export interface WizardData {
+  lockMethods?: Partial<Record<import('../utils/lockSecret').LockMethod, import('../utils/lockSecret').LockVerifier>>;
   country: Country | null;
   network: NetworkData | null;
   pcName: string;
@@ -149,6 +150,7 @@ export interface AppDefinition {
 export type PanelKey =
   | 'startMenu'
   | 'rightMenu'
+  | 'bluetooth'
   | 'dateTime'
   | 'notifications'
   | 'wifi'

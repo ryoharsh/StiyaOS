@@ -58,10 +58,11 @@ cp -R -- "$repo_dir"/{package.json,package-lock.json,tsconfig*.json,vite.config.
     --binary-images iso-hybrid \
     --bootloaders "syslinux grub-efi" \
     --archive-areas "main non-free-firmware" \
-    --debian-installer none \
+    --debian-installer live \
+    --debian-installer-gui true \
     --iso-application "StiyaOS Live" \
     --iso-volume "STIYAOS_LIVE" \
-    --bootappend-live "boot=live components username=stiya hostname=stiyaos live-config.nocomponents=sudo"
+    --bootappend-live "boot=live components username=stiya hostname=stiyaos live-config.noautologin live-config.nocomponents=sudo"
 
   cp -R -- "$source_dir/config/." config/
   chmod 0755 config/hooks/live/0900-stiya-session.hook.chroot
@@ -99,6 +100,13 @@ cp -R -- "$repo_dir"/{package.json,package-lock.json,tsconfig*.json,vite.config.
   grep -Eq "/live/vmlinuz[^/']*'?$" <<< "$iso_files"
   grep -Eq "/live/initrd[^/']*'?$" <<< "$iso_files"
   grep -Eq "/live/filesystem\.squashfs'?$" <<< "$iso_files"
+  installer_files=$(xorriso -indev "$built_iso" -find /install -type f)
+  for entry in /install/vmlinuz /install/initrd.gz /install/gtk/vmlinuz /install/gtk/initrd.gz; do
+    if ! grep -Fxq -e "$entry" -e "'$entry'" <<< "$installer_files"; then
+      printf 'Missing Debian Installer file: %s\n' "$entry" >&2
+      exit 1
+    fi
+  done
 
   install -m 0644 -- "$built_iso" "$output_dir/stiyaos-live-amd64.iso"
   cd -- "$output_dir"

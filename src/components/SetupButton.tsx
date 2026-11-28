@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { next_btn } from "../utils/constant";
 
 interface SetupButtonProps {
-    onClick: () => void;
+    onClick?: () => void;
     disabled?: boolean;
     text?: string;
 }

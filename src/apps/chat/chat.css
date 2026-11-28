@@ -1,0 +1,58 @@
+.stiya-chat__messages {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(195px, 31%) minmax(0, 1fr);
+}
+.stiya-chat__sidebar, .stiya-chat__thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.stiya-chat__sidebar { background: var(--media-soft); border-inline-end: 1px solid var(--media-line); }
+.stiya-chat__list-header, .stiya-chat__thread-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; min-height: 54px; }
+.stiya-chat__list-header { justify-content: space-between; }
+.stiya-chat h2, .stiya-chat h3 { overflow-wrap: anywhere; font-weight: 680; }
+.stiya-chat__list-header h2, .stiya-chat__thread-header h2 { font-size: 14px; }
+.stiya-chat__search { flex: none; min-width: 0; max-width: none; margin: 0 12px 8px; }
+.stiya-chat__new { display: grid; gap: 6px; margin: 0 12px 8px; font-size: 13px; }
+.stiya-chat__list { padding: 0 8px 10px; }
+.stiya-chat__contact { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 54px; padding: 7px 8px; border-radius: 9px; text-align: start; border: 1px solid transparent; }
+.stiya-chat__contact:hover, .stiya-chat__contact[aria-current] { background: var(--media-surface); border-color: var(--media-line); }
+.stiya-chat__contact[aria-current] { border-inline-start-color: var(--stiya-accent, #e96948); }
+.stiya-chat__avatar {
+  display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px;
+  color: var(--media-ink); background: color-mix(in srgb, var(--stiya-accent, #e96948) 20%, var(--media-surface));
+  font-size: 12px; font-weight: 700;
+}
+.stiya-chat__contact > :last-child, .stiya-chat__thread-header > div { min-width: 0; }
+.stiya-chat__contact :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.stiya-chat__contact strong { font-size: 13px; }
+.stiya-chat__contact small, .stiya-chat__thread-header small, .stiya-chat__muted { color: var(--media-muted); font-size: 12px; }
+.stiya-chat__muted { padding: 10px; }
+.stiya-chat__thread-header { border-bottom: 1px solid var(--media-line); }
+.stiya-chat__history { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 16px; }
+.stiya-chat__history > .stiya-media__empty { margin: auto; }
+.stiya-chat__message {
+  align-self: flex-end; max-width: min(75%, 460px); padding: 8px 12px; border-radius: 14px 14px 4px 14px;
+  background: color-mix(in srgb, var(--stiya-accent, #e96948) 16%, var(--media-surface)); font-size: 13px; overflow-wrap: anywhere;
+}
+.stiya-chat__message p { white-space: pre-wrap; user-select: text; }
+.stiya-chat__message time { display: block; margin-top: 3px; text-align: end; color: var(--media-muted); font-size: 11px; }
+.stiya-chat__composer { display: flex; gap: 7px; padding: 10px 14px; border-top: 1px solid var(--media-line); }
+.stiya-chat__composer input { flex: 1; }
+.stiya-chat__back { display: none; }
+.stiya-chat__meetings, .stiya-chat__meeting-form { font-size: 13px; }
+.stiya-chat__meeting-form { display: grid; gap: 11px; max-width: 510px; padding: 14px; margin-bottom: 12px; }
+.stiya-chat__meeting-form label { display: grid; gap: 5px; min-width: 0; }
+.stiya-chat__meeting-time { display: grid; grid-template-columns: minmax(0, 2fr) minmax(84px, 1fr); gap: 8px; }
+.stiya-chat__meeting-form .stiya-media__actions { justify-content: flex-end; }
+.stiya-chat__meeting { display: flex; align-items: center; gap: 10px; padding: 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.stiya-chat__meeting p { margin-top: 3px; color: var(--media-muted); }
+@container stiya-media (max-width: 570px) {
+  .stiya-chat__messages { grid-template-columns: minmax(0, 1fr); }
+  .stiya-chat__sidebar { border-inline-end: 0; }
+  .stiya-chat__messages[data-thread="true"] .stiya-chat__sidebar,
+  .stiya-chat__messages[data-thread="false"] .stiya-chat__thread { display: none; }
+  .stiya-chat__back { display: inline-flex; }
+}
+@container stiya-media (max-width: 340px) {
+  .stiya-chat__meeting-time { grid-template-columns: minmax(0, 1fr); }
+  .stiya-chat__meetings .stiya-media__section-heading { align-items: flex-start; flex-direction: column; }
+}

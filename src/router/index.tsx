@@ -7,6 +7,7 @@ import SigninPage from "../pages/Setup/SignIn/SigninPage";
 import ForgotPage from "../pages/Setup/ForgotPassword/ForgotPage";
 import DevicePage from "../pages/Setup/DeviceName/DevicePage";
 import CreatePinPage from "../pages/Setup/CreatePin/CreatePinPage";
+import UnlockMethodPage from "../pages/Setup/UnlockMethodPage";
 import IntroPage from "../pages/Setup/Intro/IntroPage";
 import InitPage from "../pages/Initializing/InitPage";
 import WelcomePage from "../pages/Welcome/WelcomePage";
@@ -22,6 +23,7 @@ export default function Router() {
             <Route path="/signIn" element={<SigninPage />} />
             <Route path="/deviceName" element={<DevicePage />} />
             <Route path="/createPin" element={<CreatePinPage />} />
+            <Route path="/unlockMethod" element={<UnlockMethodPage />} />
             <Route path="/forgotPassword" element={<ForgotPage />} />
             <Route path="/intro" element={<IntroPage />} />
             <Route path="/init" element={<InitPage />} />

@@ -16,6 +16,8 @@ import type { NetworkStatus } from '../../types';
 import { MediaHeader, MediaToast } from '../media/MediaUI';
 import { settingsSections, type SettingsSection } from './settingsSections';
 import './settings.css';
+import { LockMethods } from './LockMethods';
+import { FlightSwitch, LinuxTool } from '../../components/LinuxControls';
 import { ProfileAvatar } from '../../components/ProfileAvatar';
 import { useAccountAvatar, useProfileAvatars } from '../../store/useProfileAvatar';
 import { defaultProfileAvatar, profileAccountKey, readProfileAvatar } from '../../utils/profileAvatar';
@@ -190,6 +192,7 @@ function TaskbarSettings() {
 function DisplaySettings() {
   const brightness = useStiyaSettings(state => state.preferences.brightness);
   return <>
+    {window.linuxSettings && <Group title="Screen resolution"><LinuxTool tool="display" label="Change display mode" /></Group>}
     <Group title="Brightness">
       <label className="stiya-settings__row"><span><strong>Stiya display dimming</strong><small>Changes brightness inside the Stiya desktop.</small></span>
         <input type="range" min={0} max={100} value={brightness} aria-label="Stiya display dimming"
@@ -226,6 +229,11 @@ function NetworkSettings() {
   }, [canManage]);
 
   return <Group title="Connection">
+    {window.linuxSettings && <div className="stiya-settings__row flex-wrap">
+      <LinuxTool tool="connections" label="Manage Wi-Fi and Ethernet" />
+      <LinuxTool tool="bluetooth" label="Pair Bluetooth devices" />
+      <FlightSwitch />
+    </div>}
     <div className="stiya-settings__row"><strong>Network availability</strong><span>{online ? 'Online' : 'Offline'}</span></div>
     {status && <div className="stiya-settings__row"><strong>Connection type</strong><span>{status.wifiConnected ? status.activeSsid || 'Wi-Fi' : status.ethernetConnected ? 'Ethernet' : 'Disconnected'}</span></div>}
     {canManage && <div className="stiya-settings__row"><strong>Wireless networks</strong><button type="button" className="stiya-media__button" onClick={openWifi}>Open Wi-Fi controls</button></div>}
@@ -290,7 +298,7 @@ function AccountSettings({ notify }: { notify: (type: 'success' | 'error', messa
       {auth ? <>
         <div className="stiya-settings__row stiya-settings__profile">
           <ProfileAvatar className="stiya-settings__avatar" width={64} height={64} alt={`${auth.name || auth.username}'s profile photo`} />
-          <span><strong>Profile photo</strong><small>Shown across StiyaOS. Saved for this account on this device.</small></span>
+          <div className="stiya-settings__profile-info"><strong>{auth.name || auth.username}</strong><small>{auth.email}</small></div>
           <input ref={photoInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden disabled={photoWorking} onChange={event => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = '';
@@ -304,7 +312,6 @@ function AccountSettings({ notify }: { notify: (type: 'success' | 'error', messa
             catch { notify('error', 'Could not remove your profile photo.'); }
           }}>Remove photo</button>
         </div>
-        <div className="stiya-settings__row"><span><strong>{auth.name || auth.username}</strong><small>{auth.email}</small></span></div>
         <div className="stiya-settings__row"><strong>Password recovery</strong><button type="button" className="stiya-media__button" onClick={() => navigate('/forgotPassword')}>Open recovery</button></div>
         <div className="stiya-settings__row">
           <strong>{confirmSignout ? 'Sign out of this account?' : 'Session'}</strong>
@@ -315,6 +322,7 @@ function AccountSettings({ notify }: { notify: (type: 'success' | 'error', messa
         </div>
       </> : <div className="stiya-settings__row"><strong>Guest session</strong><button type="button" className="stiya-media__button" onClick={() => navigate('/signIn')}>Sign in</button></div>}
     </Group>
+    <Group title="Lock screen sign-in"><LockMethods /></Group>
   </>;
 }
 

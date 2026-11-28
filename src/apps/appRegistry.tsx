@@ -36,6 +36,8 @@ import FileExplorer from "./fileManager/fileExplorer.tsx";
 import AboutDev from "./aboutDev/developer.tsx";
 import ChromeBrowser from "./chrome/chrome.tsx";
 import Settings from "./settings/settings.tsx";
+import TaskManager from "./taskManager";
+import ChatApp from "./chat/ChatApp";
 import AppStore from "./appstore/appstore.tsx";
 import WebViewApps from "./webView/webViewApps.tsx";
 import NotepadApp from "./notepad/notepad.tsx";
@@ -66,6 +68,8 @@ const TerminalBox = lazy(() => import("./terminal/terminal.tsx"));
 
 export const appRegistry = {
     ...additionalWebApps,
+    taskmanager: { id: "taskmanager", name: "Task Manager", icon: TERMINAL,
+        defaultSize: { width: 640, height: 480 }, component: <TaskManager /> },
     // --- Core System Apps ---
     explorer: {
         id: "explorer",
@@ -212,9 +216,9 @@ export const appRegistry = {
     chat: {
         id: "chat",
         name: "Chat",
-        defaultSize: { width: 450, height: 700 },
+        defaultSize: { width: 860, height: 620 },
         icon: CHAT,
-        component: "ChatApp"
+        component: <ChatApp />,
     },
     whatsapp: {
         id: "whatsapp",

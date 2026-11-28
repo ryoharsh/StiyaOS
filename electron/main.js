@@ -1,5 +1,7 @@
 import * as os from 'os';
 import fs from 'fs';
+import { linuxSetting } from './linuxSettings.js';
+import { bluetoothAction } from './bluetooth.js';
 import { scanNetworks, connectWifi, disconnectWifi, getWifiStatus } from './wifi.js';
 import { createLocalFileService } from './localFiles.js';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, net, session, shell, webContents } from 'electron';
@@ -151,8 +153,8 @@ function setupBrowserGuests(contents) {
 
 function createWindow() {
 
-  const preloadJs = join(__dirname, 'preload.js');
-  const preloadPath = fs.existsSync(preloadJs) ? preloadJs : join(__dirname, 'preload.mjs');
+  const bundledPreload = join(__dirname, 'preload.mjs');
+  const preloadPath = fs.existsSync(bundledPreload) ? bundledPreload : join(__dirname, 'preload.js');
 
   const win = new BrowserWindow({
     width: 1200,
@@ -175,7 +177,7 @@ function createWindow() {
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   const load = !app.isPackaged && devServerUrl
     ? win.loadURL(devServerUrl)
-    : win.loadFile(join(__dirname, '../dist/index.html'), liveSession ? { hash: '/desktop' } : undefined);
+    : win.loadFile(join(__dirname, '../dist/index.html'));
   load.catch((error) => console.error('Failed to load StiyaOS:', error));
 
   if (liveSession || !app.isPackaged) win.removeMenu();
@@ -201,6 +203,14 @@ function browserSessionFor(event) {
 }
 
 if (process.platform === 'linux') {
+  ipcMain.handle('stiya-bluetooth:action', (event, action, address) => {
+    requireDesktopFrame(event);
+    return bluetoothAction(action, address);
+  });
+  ipcMain.handle('stiya-linux:setting', (event, action) => {
+    requireDesktopFrame(event);
+    return linuxSetting(action);
+  });
   const localFiles = createLocalFileService({
     home: app.getPath('home'),
     pickFile: async event => {

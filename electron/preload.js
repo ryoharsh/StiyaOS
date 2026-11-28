@@ -5,6 +5,12 @@ contextBridge.exposeInMainWorld('rssApi', {
 });
 
 if (process.platform === 'linux') {
+    contextBridge.exposeInMainWorld('stiyaBluetooth', {
+        run: (action, address) => ipcRenderer.invoke('stiya-bluetooth:action', action, address),
+    });
+    contextBridge.exposeInMainWorld('linuxSettings', {
+        run: action => ipcRenderer.invoke('stiya-linux:setting', action),
+    });
     contextBridge.exposeInMainWorld('stiyaFiles', {
         operate: (command, args) => ipcRenderer.invoke('stiya-files:operate', command, args),
     });

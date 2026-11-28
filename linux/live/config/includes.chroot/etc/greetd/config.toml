@@ -1,0 +1,6 @@
+[terminal]
+vt = 7
+
+[default_session]
+command = "/usr/sbin/agreety --cmd /usr/local/bin/stiya-session"
+user = "_greetd"

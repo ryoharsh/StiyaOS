@@ -40,7 +40,7 @@ export default function DevicePage() {
             setTimeout(resolve, 1000)
         );
 
-        navigate('/createPin');
+        navigate('/unlockMethod');
     };
 
     return (

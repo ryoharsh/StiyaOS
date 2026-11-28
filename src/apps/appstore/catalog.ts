@@ -17,6 +17,8 @@ export const listings: Record<string, Listing> = {
   developer: { category: 'Developer', description: 'Meet the developer behind StiyaOS.' },
   chrome: { category: 'Utilities', description: 'Browse with tabs, bookmarks, and history.' },
   terminal: { category: 'Developer', description: 'Run commands in the Stiya terminal.' },
+  taskmanager: { category: 'Utilities', description: 'View running apps and manage Linux processes.' },
+  chat: { category: 'Communication', description: 'Organize conversations and schedule meetings.' },
   settings: { category: 'Utilities', description: 'Manage your StiyaOS preferences.' },
   vscode: { category: 'Developer', description: 'Edit code in Visual Studio Code for the web.', kind: 'Web app' },
   notepad: { category: 'Productivity', description: 'Write, format, and organize your notes.' },

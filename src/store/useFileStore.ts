@@ -147,7 +147,9 @@ export const useFileExplorerStore = create<FileExplorerState>((set, get) => {
       const folder = currentFolderId === "root" ? null : currentFolderId;
 
       set({ uploading: true, error: null });
-      const res = file ? await fileService.uploadFile({ file, folder }) : await localFiles('import', { folder });
+      const res = window.stiyaFiles
+        ? await localFiles('import', { folder })
+        : await fileService.uploadFile({ file: file!, folder });
       set({ uploading: false });
 
       if (!res.success) {

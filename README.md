@@ -1,157 +1,108 @@
 # StiyaOS
 
-<p align="center">
-  <img src="images/16.png" alt="StiyaOS desktop" width="100%">
-</p>
+**A desktop environment built with React, TypeScript, and Electron, packaged as a Debian 13 live image.**
 
-**A desktop environment built with React, TypeScript, and Electron, with a browser preview and a Debian live-image build.**
+Developed by [Harsh Kumar Singh](https://github.com/ryoharsh) as a Diploma in Computer Science & Engineering project. StiyaOS combines an original desktop shell, built-in applications, and Linux system integration. You can preview the interface in a browser, run the full desktop in Electron, or boot the ISO in a virtual machine.
 
-StiyaOS brings apps, windows, a taskbar, a Start menu, and account settings into one desktop experience. This repository contains the frontend, Electron integration, and Linux live-image tooling. Authentication and cloud file features connect to a separate backend.
+![StiyaOS running in a VMware guest, with desktop shortcuts, a taskbar, and system controls](images/vmware/stiyaos-desktop.webp)
 
-## Getting started
+[VMware showcase](#vmware-showcase) · [Run locally](#run-locally) · [Build the ISO](#build-and-boot-the-iso) · [Roadmap](#roadmap) · [Project report](StiyaOS%20Project%20Report.pdf)
 
-### Requirements
+## VMware showcase
 
-- Node.js and npm. The installed Vite version requires Node.js `^20.19.0 || >=22.12.0`.
-- A graphical desktop for Electron.
-- A running Stiya backend for registration, sign-in, password recovery, and backend file storage.
-- Internet access for third-party web apps and online services.
+These are frames from the project's VMware Workstation recordings. They follow the live image from Debian startup to the StiyaOS desktop and show the Start menu, Notepad, and dark Settings running in the guest.
 
-Clone and install dependencies:
+| Debian live startup | Start menu and app discovery |
+| --- | --- |
+| ![Debian 13 Trixie live image starting in VMware Workstation](images/vmware/debian-live-boot.webp) | ![StiyaOS Start menu with search, recent apps, and app shortcuts](images/vmware/start-menu.webp) |
+| **Notepad in a desktop window** | **Dark mode and taskbar preferences** |
+| ![StiyaOS Notepad open in VMware with its editor and notes sidebar](images/vmware/notepad.webp) | ![Dark Settings showing taskbar layout, previews, and app pins](images/vmware/dark-settings.webp) |
+
+The recordings demonstrate a running live session. Installer behavior after reboot, device pairing, and shutdown still need separate VM or hardware verification.
+
+## What works today
+
+| Area | What you can do |
+| --- | --- |
+| Desktop | Launch apps from Start, desktop shortcuts, or taskbar pins. Move, resize, snap, and manage windows. Customize themes, wallpaper, taskbar layout, and motion. |
+| Setup and lock screen | Set up the desktop and choose a PIN, pattern, or password. Manage additional unlock methods in Account Settings after verifying your current credential. These protect access through the Stiya lock screen. Linux account login is handled separately. |
+| Productivity and media | Use Notepad, Calculator, Calendar, Clock, Camera, Gallery, Music Player, and Video Player within the Stiya shell. |
+| Local file management | On Linux, browse your Home directory, create folders, import and rename files, preview supported content, save copies, and move items to Trash. These operations use the local filesystem. |
+| App Store and Browser | Manage launcher entries and add HTTPS web apps. Use tabs, bookmarks, history, private windows, downloads, and site-data controls. The Browser routes guest pop-ups into Stiya tabs. |
+| Linux system controls | Use NetworkManager for Wi-Fi and Ethernet, BlueZ for Bluetooth, and Linux radio controls for Airplane mode. The desktop also exposes supported display modes, a process manager, and system power actions. Availability depends on the guest or host hardware and session permissions. |
+| Chat and meetings | Create conversations, compose messages, and schedule meetings with a date, duration, and guest list. This preview saves content on the current device. Delivery, invitations, and live calls are future work. |
+
+Registration, online account sign-in, recovery, and cloud storage require the separate Stiya backend. Web apps depend on their individual online services.
+
+## Engineering overview
+
+- **Desktop shell.** React renders the desktop, window chrome, and apps. A shared window manager coordinates focus, sizing, snapping, and restoration. Zustand stores preferences, installed apps, and setup state.
+- **Native bridge.** Electron's preload exposes specific actions to the renderer. Main-process handlers check the calling frame and dispatch operations such as local file access, network controls, and browser navigation.
+- **Linux packaging.** Debian live-build assembles an amd64 hybrid ISO. Cage hosts the Electron desktop, with a Pixman software-rendering retry for environments where GPU initialization fails.
+- **Build validation.** GitHub Actions checks the BIOS and UEFI boot entries, required image files, and SHA-256 checksum before uploading the ISO. A VM boot test covers the graphical session separately.
+
+## Run locally
+
+Use Node.js 24 or newer, npm, and a graphical desktop for Electron.
 
 ```bash
 git clone https://github.com/ryoharsh/StiyaOS.git
 cd StiyaOS
 npm ci
+npx --no-install install-electron
+npm run dev
 ```
 
-Create a local `.env` file if you need to configure services:
+Vite prints a URL for the browser preview. Run Electron to use desktop integration such as embedded webviews and Linux file and device controls. To try the production desktop build, run `npm run build` and then `npx --no-install electron .`.
+
+For account and cloud features, set these values in a local `.env` file before starting Vite:
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:3000
 VITE_HOST_URL=http://localhost:3000
-VITE_GEMINI_API=your_gemini_api_key
 ```
 
-| Variable | Purpose |
+Set both variables to the URL of your Stiya backend. The first is used by the account and file services and the second configures the Axios client. The source includes an optional Gemini integration for development. Keep production service credentials on a server because Vite embeds `VITE_*` values in the client bundle.
+
+## Build and boot the ISO
+
+1. In GitHub Actions, open **Build StiyaOS live ISO** and run the workflow. Download the `stiyaos-live-amd64` artifact from a successful run.
+2. Verify the download with `sha256sum -c stiyaos-live-amd64.iso.sha256`.
+3. Attach the ISO as a virtual CD in VMware. Allocate at least 4 GB of RAM and leave Secure Boot off for this image. Choose the live session at the boot menu. If the Linux login prompt appears, use `stiya` / `live`.
+4. After the desktop opens, try Start, Notepad, and File Explorer. For a clean setup flow, use an API URL the guest can reach. `localhost` inside the guest points to the guest itself.
+
+The live session clears changes at reboot. The current source also configures Debian's graphical installer for a disk installation. The disk-install acceptance test is to create a user on a blank virtual disk, eject the ISO, boot from that disk, and verify the account and files survive another restart.
+
+See the [live-image build guide](linux/live/README.md) for Debian build dependencies, Linux file behavior, and the VM test procedure.
+
+## Roadmap
+
+| Next milestone | What completion looks like |
 | --- | --- |
-| `VITE_API_BASE_URL` | Authentication and file-service API base URL. Defaults to `http://localhost:3000`. |
-| `VITE_HOST_URL` | Base URL used by the separate Axios interceptor client. Defaults to `http://localhost:3000`. |
-| `VITE_GEMINI_API` | Gemini key for the Stiya AI client. |
+| Validate an installable release | Boot the ISO under BIOS and UEFI, install to a blank virtual disk, and verify account and file persistence after reboot. |
+| Verify Linux hardware integration | Test Wi-Fi, Ethernet, Bluetooth pairing, display modes, audio, and shutdown on real hardware. Record supported devices and known limitations. |
+| Deliver online collaboration | Connect Chat to authenticated messaging and delivery status, send meeting invitations, and add a join flow for live calls. |
+| Expand beyond the current desktop session | Evaluate a multi-window Wayland compositor for native Linux apps, then test Waydroid and integrate Android app launching if the target system supports it. |
 
-The backend is not included in this repository. Point both API URLs at the appropriate service for your environment. `VITE_*` values are included in the client build; use a backend integration for production AI credentials. Keep your local `.env` out of version control.
+## Verification and source layout
 
-Start development:
-
-```bash
-npm run dev
-```
-
-The Vite Electron plugin starts the desktop app alongside the development server. Open the URL printed by Vite for a browser preview. Embedded webviews, desktop link handling, and native integrations require Electron.
-
-Build and run the desktop app:
-
-```bash
-npm run build
-npx electron .
-```
-
-Preview the built frontend:
-
-```bash
-npm run preview
-```
-
-Restart Electron after changing main-process or preload code, and restart Vite after changing proxy configuration or environment variables.
-
-## Desktop features
-
-- Open, close, minimize, maximize, resize, focus, and snap application windows. Remember floating window placement.
-- Use desktop shortcuts, taskbar pins and previews, Start search, pinned apps, and recent apps.
-- Customize themes, accent colors, wallpaper, solid backgrounds, image fit, icon size, desktop items, and taskbar layout.
-- Choose a separate lock-screen wallpaper and control the lock-screen clock and date. Enter a PIN using the on-screen keypad or keyboard; Backspace removes a digit.
-- Enable or disable the spoken welcome greeting in **Settings → Notifications**.
-- Apply shared screen, window, panel, menu, and interaction animations. **Reduce motion** and the system motion preference are respected.
-- Configure brightness dimming, time format, notifications, and supported device Wi-Fi controls.
-
-### Account profile photo
-
-Open **Settings → Account settings → Change photo** to choose a PNG, JPEG, WebP, or GIF under 5 MB. Photos are cropped to a square and resized before saving. **Remove photo** restores the default avatar.
-
-The same avatar appears on the lock screen, in quick settings beside the Wi-Fi controls, in the Browser menu, and in Stiya chat. Photos are saved per account **on this device** and retained across sign-out/sign-in; they are not uploaded or synchronized to the account backend.
-
-## Applications
-
-| Area | Included apps |
+| Command | Coverage |
 | --- | --- |
-| System | App Store, Settings, File Explorer, Terminal, Developer |
-| Productivity | Notepad with rich-text editing, Calculator, Calendar, Clock |
-| Media | Camera, Gallery, Music Player, Video Player |
-| Internet and games | Browser, Game Center, Stiya AI |
-| Google web apps | Gmail, Meet, Docs, Sheets, Slides, Forms, Drive, Maps |
-| Social and developer web apps | WhatsApp, Facebook, Instagram, Reddit, LinkedIn, YouTube, GitHub, VS Code Web, Firebase Studio |
-| Additional web apps | Notion, Trello, Todoist, Google Keep, Canva, Figma, Photopea, Excalidraw, draw.io, Telegram, Discord, Outlook, Spotify, StackBlitz, CodePen, Wikipedia |
+| `npm run build` | TypeScript and production builds for the renderer and Electron. |
+| `npm run test:apps` | App installation, uninstallation, icons, and launcher cleanup. |
+| `npm run test:profile` | Profile photo validation, cropping, and account isolation. |
+| `npm run test:rss` | RSS handling, timeouts, and preview routing. |
+| `npm run test:links` | Desktop link routing, Browser reuse, and private-session isolation. |
 
-Third-party apps open their online services. Their accounts, availability, playback requirements, and offline support depend on the provider. File features use the available backend or the Linux local-file bridge; see the [live-image guide](linux/live/README.md) for Linux behavior.
+The regression scripts exercise browser and Electron mocks. Hardware, third-party websites, and full ISO boot are checked separately.
 
-### Install and uninstall apps
-
-- Open **App Store → Installed** to manage installed apps.
-- Choose **Uninstall** to remove an app from the launcher, desktop shortcuts, taskbar pins, and recent apps, and close its running windows. Your files and website account are kept.
-- Reinstall an app from **Explore**. Required system apps stay installed.
-- Expand **Install a web app**, enter a name and HTTPS website address, and select **Install app** to add your own website.
-- Custom apps use the site's favicon automatically. You can upload a PNG, JPEG, WebP, or GIF icon under 2 MB instead. Uploaded icons are resized and saved; a bundled fallback appears when a website icon fails.
-
-Installation choices and custom app definitions persist on this device. Web-app installation creates StiyaOS launcher entries; it does not install native executable packages or guarantee PWA offline support.
-
-### Browser and link handling
-
-The Browser includes tabs, bookmarks, history, private windows, downloads, and site-data controls. Desktop web links and web-app pop-ups open as Browser tabs, reusing an existing normal Browser window when possible and restoring it if minimized. Pop-ups from a private Browser stay in that private Browser. Native Electron pop-up windows are denied.
-
-### News feed
-
-The Start menu news feed uses Electron's main-process RSS bridge on the desktop. Vite development and preview use a local route for the configured NDTV feed. Normal requests do not depend on a public CORS proxy. Other browser deployments need a server-side feed route or a CORS-enabled feed; Vite's proxy is not part of a static production bundle.
-
-## Commands and checks
-
-| Command | Purpose |
+| Path | Responsibility |
 | --- | --- |
-| `npm run dev` | Start Vite and the Electron development app. |
-| `npm run build` | Type-check and build the frontend and Electron bundles. |
-| `npm run build:electron` | Compile Electron sources separately. |
-| `npm run preview` | Preview the built frontend. |
-| `npm run lint` | Run repository-wide ESLint checks. |
-| `npm run test:apps` | Check app installation, uninstallation, icon handling, persistence, and shortcut cleanup. |
-| `npm run test:profile` | Check account avatar separation, persistence, cropping, validation, and fallback behavior. |
-| `npm run test:rss` | Check the RSS bridge, preview routing, errors, timeouts, and response handling. |
-| `npm run test:links` | Check link routing, Browser reuse, private isolation, and native pop-up denial. |
-
-The regression scripts use controlled browser/Electron mocks. They do not verify live third-party sign-in, streaming playback, or hardware behavior.
-
-## Project structure
-
-| Path | Contents |
-| --- | --- |
-| `src/apps/` | Built-in apps, web-app catalog, Browser, App Store, and Settings. |
-| `src/components/` | Window chrome, taskbar, overlays, desktop, profile images, and shared controls. |
-| `src/pages/` | Boot, onboarding, login/lock screen, and desktop pages. |
-| `src/hooks/` | Window, desktop, panel, device, and link-routing hooks. |
-| `src/store/` | Zustand stores for setup, preferences, installed apps, avatars, and other app state. |
-| `src/services/` | Backend clients and native file-bridge adapters. |
-| `electron/` | Main/preload processes, Wi-Fi, local files, RSS, and web-link handling. |
-| `linux/live/` | Debian live-image configuration and build instructions. |
-| `scripts/` | Regression checks. |
-| `images/` | Project screenshots. |
-
-### Technology
-
-React 19, TypeScript 6, Vite 8, Electron 42, Tailwind CSS 4, Framer Motion, Zustand, and localForage. Apps also use TipTap, Math.js/Nerdamer, Phosphor Icons, and the Google Gen AI client. Exact versions are recorded in [package.json](package.json) and [package-lock.json](package-lock.json).
-
-## Linux live image
-
-The project includes an amd64 Debian 13 live-image build using Cage to run the StiyaOS desktop. See [linux/live/README.md](linux/live/README.md) for build dependencies, GitHub Actions, VM boot checks, local files, and the Android integration roadmap.
-
-Live-session changes are temporary and cleared on reboot. Android/Waydroid integration is a future milestone, not an included app runtime.
+| [src/](src/) | Desktop shell, applications, setup, settings, and state. |
+| [electron/](electron/) | Main and preload processes and Linux integrations. |
+| [linux/live/](linux/live/) | Debian image configuration, build script, and session startup. |
+| [scripts/](scripts/) | Regression checks. |
+| [images/vmware/](images/vmware/) | Cropped stills from the VMware recordings. |
 
 ## Project report and screenshots
 

@@ -1,6 +1,8 @@
 # StiyaOS live image
 
-This is an amd64 Debian 13 (Trixie) live image. The session starts Cage and loads the existing StiyaOS desktop on boot. The live user is local and rebooting clears session changes. Apps that depend on the Stiya backend still need that service. The boot menu starts a temporary live session.
+This amd64 Debian 13 (Trixie) image supports a temporary live session and installation to disk. For a live session, choose Live at boot and sign in at the text prompt with username `stiya` and password `live`. Cage starts the StiyaOS desktop after login. Rebooting clears live session changes. Apps that depend on the Stiya backend still need that service.
+
+To install StiyaOS, boot the ISO in a VM with a blank virtual disk and choose the graphical installer from the boot menu. Debian Installer copies the StiyaOS filesystem to disk. Create your own Linux user and password, verify the selected disk before confirming partition changes, and finish installation. Eject the ISO and reboot. Sign in with the account you created, create a file in Home, and reboot again to check persistence.
 
 ## Local files
 
@@ -30,4 +32,6 @@ Output goes to `out/live/` by default. Pass an absolute output directory as the 
 
 1. Verify the download with `sha256sum -c stiyaos-live-amd64.iso.sha256`.
 2. Mount the ISO as a VM's boot CD. Use a graphical display and at least 4 GB of RAM for the first test. Test legacy BIOS and UEFI separately with Secure Boot off, since this image does not configure signed boot files.
-3. Confirm that the boot menu loads, Stiya opens without its setup wizard, and a built-in app such as Calculator opens. On hardware, test Wi-Fi with NetworkManager and audio with PipeWire before distributing the image.
+3. After Linux login, confirm that a fresh profile opens the Stiya setup wizard. Complete account sign-in and PIN setup, unlock the desktop and open Calculator. On an installed disk, reboot and check that Stiya opens its lock screen for the same profile.
+
+Stiya account setup needs a reachable backend. Set the Actions repository variable `VITE_HOST_URL` to its public API base URL before building, or export it for a local build. Without it the app uses `http://localhost:3000` inside the guest.

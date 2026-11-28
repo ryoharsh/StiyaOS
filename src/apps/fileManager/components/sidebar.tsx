@@ -11,7 +11,8 @@ export const FolderIconWhite = ({ upper = "#fff", lower = "#333", size = "23" })
 }
 
 export const LeftSidebar = ({ search, setSearch }: { search: string; setSearch: (value: string) => void }) => {
-    const { goToRoot, uploadFile, uploading, loading } = useFileExplorerStore();
+    const { goToRoot, fetchContents, uploadFile, uploading, loading } = useFileExplorerStore();
+    const isLocal = Boolean(window.stiyaFiles);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,9 +35,12 @@ export const LeftSidebar = ({ search, setSearch }: { search: string; setSearch: 
                 </button>
                 <h1 className="text-lg font-semibold text-gray-900 w-full truncate hidden sm:block">Files</h1>
                 <button
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => {
+                        if (isLocal) { setSearch(""); void uploadFile(); }
+                        else fileInputRef.current?.click();
+                    }}
                     disabled={uploading || loading}
-                    aria-label="Upload file"
+                    aria-label={isLocal ? "Import file from this computer" : "Upload file"}
                     className="bg-gray-200 rounded-full p-3.5 text-gray-900 size-fit hover:bg-gray-300"
                 >
                     <UploadIcon size={20} />
@@ -55,7 +59,16 @@ export const LeftSidebar = ({ search, setSearch }: { search: string; setSearch: 
                 />
             </div>
 
-            {/* Recents — no backend endpoint for this yet, stays static for now */}
+            {isLocal ? (
+                <nav aria-label="Local filesystem" className="mt-4 border-t border-gray-300 pt-4">
+                    <button type="button" className="flex items-center gap-3 py-2" onClick={() => { setSearch(""); void goToRoot(); }}>
+                        <HardDriveIcon size={20} /> Linux Home
+                    </button>
+                    <button type="button" className="py-2" disabled={loading} onClick={() => void fetchContents()}>
+                        Refresh current folder
+                    </button>
+                </nav>
+            ) : (<>
             <div className="border-y -mx-4 p-4 sm:p-6 mt-4 border-gray-300">
                 <p className="uppercase font-medium text-sm text-gray-600 mb-3">Recents</p>
                 <ul className="space-y-2">
@@ -102,6 +115,7 @@ export const LeftSidebar = ({ search, setSearch }: { search: string; setSearch: 
                     </li>
                 </ul>
             </div>
+            </>)}
         </div>
     );
 }

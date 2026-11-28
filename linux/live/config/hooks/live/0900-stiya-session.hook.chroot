@@ -1,17 +1,17 @@
 #!/bin/sh
 set -eu
 
+for tool in /usr/bin/nmtui /usr/bin/foot /usr/bin/blueman-manager /usr/sbin/rfkill /usr/bin/wdisplays /usr/bin/xfce4-taskmanager; do
+  if [ ! -x "$tool" ]; then
+    echo "Missing Linux desktop utility: $tool" >&2
+    exit 1
+  fi
+done
+
 chown -R root:root /opt/stiya
 chmod -R go-w /opt/stiya
 chown root:root /usr/local/bin/stiya-session
 chmod 4755 /opt/stiya/chrome-sandbox
 
-cat >> /etc/greetd/config.toml <<'EOF'
-
-[initial_session]
-command = "/usr/local/bin/stiya-session"
-user = "stiya"
-EOF
-
-systemctl --root=/ enable greetd.service NetworkManager.service
+systemctl --root=/ enable greetd.service NetworkManager.service bluetooth.service
 systemctl --root=/ set-default graphical.target

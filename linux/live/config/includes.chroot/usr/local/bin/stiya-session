@@ -9,4 +9,14 @@ fi
 export STIYA_LIVE_SESSION=1
 export WLR_RENDERER_ALLOW_SOFTWARE=1
 xdg-user-dirs-update || true
-exec /usr/bin/cage -s -- /opt/stiya/electron --ozone-platform=wayland
+start_desktop() {
+  /usr/bin/cage -s -- /opt/stiya/electron --ozone-platform=wayland "$@"
+}
+
+if [ -n "${WLR_RENDERER:-}" ]; then
+  start_desktop
+elif ! start_desktop; then
+  printf 'Cage exited with an error. Retrying once with software rendering.\n' >&2
+  export WLR_RENDERER=pixman
+  start_desktop --disable-gpu
+fi

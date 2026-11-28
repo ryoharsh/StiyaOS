@@ -15,10 +15,13 @@ jobs:
         with:
           persist-credentials: false
       - name: Build Debian live image
+        env:
+          VITE_HOST_URL: ${{ vars.VITE_HOST_URL }}
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/stiya-live"
           docker run --rm --privileged \
+            --env VITE_HOST_URL \
             --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/workspace,readonly" \
             --mount "type=bind,src=$RUNNER_TEMP/stiya-live,dst=/output" \
             node:24-trixie bash -euc '
