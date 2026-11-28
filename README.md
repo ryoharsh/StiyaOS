@@ -32,7 +32,7 @@ The recordings demonstrate a running live session. Installer behavior after rebo
 | Linux system controls | Use NetworkManager for Wi-Fi and Ethernet, BlueZ for Bluetooth, and Linux radio controls for Airplane mode. The desktop also exposes supported display modes, a process manager, and system power actions. Availability depends on the guest or host hardware and session permissions. |
 | Chat and meetings | Create conversations, compose messages, and schedule meetings with a date, duration, and guest list. This preview saves content on the current device. Delivery, invitations, and live calls are future work. |
 
-Registration, online account sign-in, recovery, and cloud storage require the separate Stiya backend. Web apps depend on their individual online services.
+You can complete first-time setup offline. Choose **Skip network setup**, then **Use a local profile**. The existing device name and unlock steps save your profile on this device. Connect a Stiya account later from **Settings → Account settings**. Registration, online sign-in, recovery, and cloud storage require the separate Stiya backend.
 
 ## Engineering overview
 
@@ -69,7 +69,7 @@ Set both variables to the URL of your Stiya backend. The first is used by the ac
 1. In GitHub Actions, open **Build StiyaOS live ISO** and run the workflow. Download the `stiyaos-live-amd64` artifact from a successful run.
 2. Verify the download with `sha256sum -c stiyaos-live-amd64.iso.sha256`.
 3. Attach the ISO as a virtual CD in VMware. Allocate at least 4 GB of RAM and leave Secure Boot off for this image. Choose the live session at the boot menu. If the Linux login prompt appears, use `stiya` / `live`.
-4. After the desktop opens, try Start, Notepad, and File Explorer. For a clean setup flow, use an API URL the guest can reach. `localhost` inside the guest points to the guest itself.
+4. Complete setup with a local profile, then try Start, Notepad, and File Explorer. For online account setup, use an API URL the guest can reach. `localhost` inside the guest points to the guest itself.
 
 The live session clears changes at reboot. The current source also configures Debian's graphical installer for a disk installation. The disk-install acceptance test is to create a user on a blank virtual disk, eject the ISO, boot from that disk, and verify the account and files survive another restart.
 

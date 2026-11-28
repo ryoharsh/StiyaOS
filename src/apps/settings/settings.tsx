@@ -241,7 +241,7 @@ function NetworkSettings() {
 }
 
 function AccountSettings({ notify }: { notify: (type: 'success' | 'error', message: string) => void }) {
-  const { auth, pcName } = useSetupStore(state => state.wizardData);
+  const { auth, pcName, localProfile } = useSetupStore(state => state.wizardData);
   const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
   const [confirmSignout, setConfirmSignout] = useState(false);
@@ -320,7 +320,7 @@ function AccountSettings({ notify }: { notify: (type: 'success' | 'error', messa
             {submitted ? 'Signing out…' : 'Sign out'}
           </button>
         </div>
-      </> : <div className="stiya-settings__row"><strong>Guest session</strong><button type="button" className="stiya-media__button" onClick={() => navigate('/signIn')}>Sign in</button></div>}
+      </> : <div className="stiya-settings__row"><strong>{localProfile ? 'Local profile' : 'Guest session'}</strong><button type="button" className="stiya-media__button" onClick={() => navigate('/signIn')}>{localProfile ? 'Connect Stiya account' : 'Sign in'}</button></div>}
     </Group>
     <Group title="Lock screen sign-in"><LockMethods /></Group>
   </>;

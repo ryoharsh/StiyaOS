@@ -282,6 +282,13 @@ export default function NetworkPage() {
                             <div className="flex gap-3 mt-8">
                                 <SetupButton disabled={!canContinue} onClick={handleContinue} text={next_btn} />
                             </div>
+                            <button type="button" className="mt-3 text-sm text-gray-500 hover:text-amber-700 cursor-pointer"
+                                onClick={() => {
+                                    setWizardData({ network: null });
+                                    navigate('/signIn');
+                                }}>
+                                Skip network setup
+                            </button>
                         </div>
                     </>
                 )}

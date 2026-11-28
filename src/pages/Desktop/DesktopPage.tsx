@@ -184,7 +184,8 @@ export default function DesktopPage() {
 function DesktopWatermark() {
     const clock = useClock();
     const { desktopDate, desktopClock, desktopLabel } = useStiyaSettings(state => state.preferences);
-    const label = useSetupStore(state => state.wizardData.auth?.name || "Harsh Kumar Singh");
+    const label = useSetupStore(state => state.wizardData.auth?.name ||
+        (state.wizardData.localProfile ? state.wizardData.pcName : "Harsh Kumar Singh"));
     return (
         <div className="absolute flex flex-col items-end gap-2 pointer-events-none z-1 justify-self-end p-4">
             {desktopClock && <h1 className="text-2xl text-white font-light text-shadow-gray-900 tracking-wide">{clock.timeFull}</h1>}

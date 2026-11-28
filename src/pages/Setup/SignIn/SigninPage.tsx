@@ -25,6 +25,7 @@ export default function SigninPage() {
     const navigate = useNavigate();
 
     const setWizardData = useSetupStore((s) => s.setWizardData);
+    const isSetupDone = useSetupStore((s) => s.isSetupDone);
 
     const [mode, setMode] = useState<AuthMode>('login');
     const [email, setEmail] = useState('');
@@ -60,8 +61,11 @@ export default function SigninPage() {
 
         const token = (result.data as any).accessToken || (result.data as any).token;
         const user = (result.data as any).user;
+        const setup = useSetupStore.getState();
+        const linkingLocalProfile = setup.isSetupDone && setup.wizardData.localProfile;
 
         setWizardData({
+            localProfile: false,
             auth: {
                 email: user.email,
                 name: user.name,
@@ -71,7 +75,7 @@ export default function SigninPage() {
             },
         });
 
-        navigate('/deviceName');
+        navigate(linkingLocalProfile ? '/desktop' : '/deviceName', { replace: !!linkingLocalProfile });
     };
 
     const handleSkip = () => navigate('/forgotPassword');
@@ -182,6 +186,14 @@ export default function SigninPage() {
                                     {loading ? 'Please wait...' : mode === 'login' ? signin_btn : 'Create Account'}
                                 </motion.button>
                             </form>
+                            {!isSetupDone && <button type="button"
+                                className="mt-4 text-sm text-gray-500 hover:text-amber-700 cursor-pointer"
+                                onClick={() => {
+                                    setWizardData({ auth: null, localProfile: true });
+                                    navigate('/deviceName');
+                                }}>
+                                Use a local profile
+                            </button>}
                         </div>
                     </>
                 )}

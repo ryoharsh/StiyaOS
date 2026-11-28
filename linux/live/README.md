@@ -32,6 +32,6 @@ Output goes to `out/live/` by default. Pass an absolute output directory as the 
 
 1. Verify the download with `sha256sum -c stiyaos-live-amd64.iso.sha256`.
 2. Mount the ISO as a VM's boot CD. Use a graphical display and at least 4 GB of RAM for the first test. Test legacy BIOS and UEFI separately with Secure Boot off, since this image does not configure signed boot files.
-3. After Linux login, confirm that a fresh profile opens the Stiya setup wizard. Complete account sign-in and PIN setup, unlock the desktop and open Calculator. On an installed disk, reboot and check that Stiya opens its lock screen for the same profile.
+3. After Linux login, confirm that a fresh profile opens the Stiya setup wizard. With networking disconnected, choose **Skip network setup** and **Use a local profile**. Set a device name and an unlock method, then unlock the desktop and open Calculator. On an installed disk, reboot and check that Stiya opens its lock screen for the same profile.
 
-Stiya account setup needs a reachable backend. Set the Actions repository variable `VITE_HOST_URL` to its public API base URL before building, or export it for a local build. Without it the app uses `http://localhost:3000` inside the guest.
+To test online account setup in a local ISO build, export `VITE_API_BASE_URL` and `VITE_HOST_URL` with a backend URL the guest can reach. The default is `http://localhost:3000` inside the guest.

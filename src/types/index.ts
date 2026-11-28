@@ -26,6 +26,7 @@ export interface AuthData {
 }
 
 export interface WizardData {
+  localProfile?: boolean;
   lockMethods?: Partial<Record<import('../utils/lockSecret').LockMethod, import('../utils/lockSecret').LockVerifier>>;
   country: Country | null;
   network: NetworkData | null;
